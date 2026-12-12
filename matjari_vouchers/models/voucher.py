@@ -28,7 +28,7 @@ def positive_amount(value, rounding):
     try:
         amount = Decimal(value)
         step = Decimal(str(rounding))
-        if amount <= 0 or step <= 0 or amount % step != 0:
+        if amount <= 0 or step <= 0 or amount % step != 0 or Decimal(str(float(amount))) != amount:
             raise ValidationError(_("Amount must match the currency rounding."))
     except InvalidOperation:
         raise ValidationError(_("Invalid amount."))
@@ -95,8 +95,19 @@ class Voucher(models.Model):
             raise AccessError(_("Active verified relationship required."))
 
     @api.model
+    def _require_contact(self, account, snapshot=None):
+        partner = account.partner_id
+        if (not partner or not partner.active or partner.parent_id or partner.child_ids
+                or partner.is_company or (snapshot and partner != snapshot)):
+            raise AccessError(_("Unambiguous individual customer contact required."))
+        if self.env["res.users"].sudo().with_context({}, active_test=False).search_count(
+                [("partner_id", "=", partner.id)], limit=2) != 1:
+            raise AccessError(_("Shared customer contact is not supported."))
+        return partner
+
+    @api.model
     def _values(self, kind, currency_id, amount, payment_date, method, reference="", note=""):
-        if kind not in dict(KINDS) or method not in dict(METHODS):
+        if not isinstance(kind, str) or kind not in dict(KINDS) or not isinstance(method, str) or method not in dict(METHODS):
             raise ValidationError(_("Invalid voucher type or method."))
         currency = self.env["res.currency"].sudo().with_context({}).browse(record_id(currency_id)).exists()
         if not currency or not currency.active:
@@ -123,7 +134,7 @@ class Voucher(models.Model):
     def _summary(self):
         self.ensure_one()
         return {"id": self.id, "account_id": self.account_id.id, "company_id": self.company_id.id,
-                "merchant": self.company_id.name, "origin": self.origin, "proposer_side": self.proposer_side,
+                "merchant": self.company_id.name, "customer": self.customer_id.name, "origin": self.origin, "proposer_side": self.proposer_side,
                 "kind": self.kind, "currency_id": self.currency_id.id, "currency": self.currency_id.name,
                 "amount": self.amount, "payment_date": fields.Date.to_string(self.payment_date),
                 "method": self.method, "reference": self.reference or "", "note": self.note or "",
@@ -138,6 +149,32 @@ class Voucher(models.Model):
             "voucher_id": self.id, "actor_id": actor_id, "actor_side": side,
             "action": action, "revision": self.revision, "reason": reason,
             "snapshot": json.dumps(snapshot, ensure_ascii=False, sort_keys=True)})
+        self._notify_parties(actor_id, side)
+
+    def _notify_parties(self, actor_id, side):
+        self.ensure_one()
+        if not self.company_id.matjari_notify_accounts:
+            return
+        if side == "customer":
+            recipients = self.company_id.matjari_account_manager_ids.filtered(
+                lambda u: u.active and u._is_internal() and self.company_id in u.company_ids
+                and u.with_user(u).has_group("account.group_account_manager"))
+        else:
+            recipients = self.customer_id.filtered("active")
+        partners = recipients.filtered(lambda u: u.id != actor_id).partner_id
+        if partners:
+            self.env["mail.thread"].sudo().with_context({}, mail_notify_force_send=False).message_notify(
+                partner_ids=partners.ids, subject=_("Voucher request update"),
+                body=_("A voucher request was updated. Open the platform to review it."))
+
+    @api.model
+    def _currencies(self, account_id, company_id=None):
+        _, account = self._relationship(account_id, company_id)
+        self._require_active(account)
+        currencies = self.env["res.currency"].sudo().with_context({}).search(
+            [("active", "=", True)], order="name")
+        return {"company_currency_id": account.company_id.currency_id.id,
+                "rows": [{"id": c.id, "code": c.name, "rounding": c.rounding} for c in currencies]}
 
     @api.model
     def _submit(self, account_id, request_key, kind, currency_id, amount, payment_date,
@@ -155,12 +192,7 @@ class Voucher(models.Model):
                 raise ValidationError(_("Retry key already used for different data."))
             return existing._summary()
         self._require_active(account)
-        partner = account.partner_id
-        if not partner or not partner.active or partner.parent_id or partner.child_ids or partner.is_company:
-            raise AccessError(_("Unambiguous individual customer contact required."))
-        if self.env["res.users"].sudo().with_context({}).search_count(
-                [("partner_id", "=", partner.id)], limit=2) != 1:
-            raise AccessError(_("Shared customer contact is not supported."))
+        partner = self._require_contact(account)
         values["amount"] = float(values["amount"])
         voucher = records.create(dict(values, account_id=account.id, origin=side,
                                       proposer_side=side, proposer_id=self.env.uid,
@@ -192,7 +224,7 @@ class Voucher(models.Model):
         if account_id is not None:
             domain.append(("account_id", "=", record_id(account_id)))
         if state is not None:
-            if state not in dict(STATES):
+            if not isinstance(state, str) or state not in dict(STATES):
                 raise ValidationError(_("Invalid state."))
             domain.append(("state", "=", state))
         if before_id is not None:
@@ -241,7 +273,8 @@ class Voucher(models.Model):
                 raise AccessError(_("The other party must respond."))
             if action == "accept":
                 self._require_active(voucher.account_id)
-                if voucher.account_id.partner_id != voucher.partner_snapshot_id or proposal is not None:
+                self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
+                if proposal is not None:
                     raise ValidationError(_("Customer contact changed or invalid proposal."))
                 updates = {"state": "accepted"}
             elif action == "reject":
@@ -250,6 +283,7 @@ class Voucher(models.Model):
                 updates = {"state": "rejected"}
             elif action == "counter":
                 self._require_active(voucher.account_id)
+                self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
                 if not reason or not isinstance(proposal, dict) or set(proposal) != {
                         "currency_id", "amount", "payment_date", "method", "reference", "note"}:
                     raise ValidationError(_("Complete counterproposal and reason required."))
@@ -289,8 +323,11 @@ class Voucher(models.Model):
         voucher._check_revision(revision)
         if voucher.state != "accepted" or voucher.payment_id:
             raise ValidationError(_("Only an accepted, unlinked request can be linked."))
-        # Read native payment under the real accountant, not with sudo.
-        payment = self.env["account.payment"].with_context({}).search([
+        self._require_active(voucher.account_id)
+        self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
+        # Read native payment under the real accountant, with only the authorized company.
+        payment = self.env["account.payment"].with_context(
+            {}, allowed_company_ids=[voucher.company_id.id]).search([
             ("id", "=", record_id(payment_id)), ("company_id", "=", voucher.company_id.id)], limit=1)
         if not payment:
             raise AccessError(_("Payment unavailable."))
