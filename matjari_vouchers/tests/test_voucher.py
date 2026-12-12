@@ -245,3 +245,63 @@ class TestVoucherWorkflow(TransactionCase):
         row = self.client._cancel_withdraw(row["id"], 3)
         self.assertEqual(row["cancellation_state"], "withdrawn")
         self.assertEqual(self.service._counts(self.company.id)["awaiting_my_cancellation_decision"], 0)
+
+    def test_replacement_needs_fresh_consent(self):
+        row = self._submit()
+        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self.client._cancel_request(row["id"], 2, "Incorrect amount")
+        row = self.service._cancel_decide(row["id"], 3, True, company_id=self.company.id)
+        replacement = self.client._replace_cancelled(
+            row["id"], 4, "voucher-replacement-001", self.company.currency_id.id,
+            "200", self.values["payment_date"], "cash")
+        self.assertEqual(replacement["replaces_id"], row["id"])
+        self.assertEqual(replacement["state"], "pending")
+        self.assertEqual(replacement["payment_status"], "unlinked")
+        original = self.client._detail(row["id"])
+        self.assertEqual(original["replacement_id"], replacement["id"])
+        self.assertEqual(original["amount"], 100)
+        with self.assertRaises(ValidationError):
+            self.client._replace_cancelled(
+                row["id"], original["revision"], "voucher-replacement-002",
+                self.company.currency_id.id, "300", self.values["payment_date"], "cash")
+        with self.assertRaises(AccessError):
+            self.client._decide(replacement["id"], replacement["revision"], "accept")
+        self.assertEqual(self.service._decide(replacement["id"], replacement["revision"], "accept",
+                                             self.company.id)["state"], "accepted")
+
+    def test_cash_native_reversal(self):
+        line = self._cash_method()
+        self.company.matjari_voucher_posting_enabled = True
+        row = self._submit()
+        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self.service._post_payment(row["id"], 2, self.company.id, line.id, True)
+        payment = self.env["account.payment"].browse(row["payment_id"])
+        row = self.client._cancel_request(row["id"], 3, "Incorrect posting")
+        row = self.service._cancel_decide(row["id"], 4, True, company_id=self.company.id)
+        with self.assertRaises(ValidationError):
+            self.service._create_reversal(row["id"], 5, self.company.id, False, "Correction")
+        with self.assertRaises(AccessError):
+            self.client._create_reversal(row["id"], 5, None, True, "Correction")
+        row = self.service._create_reversal(row["id"], 5, self.company.id, True, "Correction")
+        reversal = self.env["account.move"].browse(row["reversal_move_id"])
+        self.assertEqual(reversal.state, "posted")
+        self.assertEqual(reversal.reversed_entry_id, payment.move_id)
+        self.assertEqual(payment.move_id.state, "posted")
+        self.assertEqual(row["payment_status"], "reversed")
+        self.assertEqual(row["state"], "cancelled")
+        self.assertEqual(row["payment_id"], payment.id)
+        with self.assertRaises(ValidationError):
+            self.service._create_reversal(row["id"], 6, self.company.id, True, "Duplicate")
+        self.assertEqual(self.client._detail(row["id"])["payment_status"], "reversed")
+
+    def test_report_authorization(self):
+        row = self._submit()
+        report = self.env["report.matjari_vouchers.voucher_document"]
+        result = report.with_user(self.customer)._get_report_values([row["id"]], data={"row": {"amount": 999}})
+        self.assertEqual(result["row"]["amount"], 100)
+        with self.assertRaises(AccessError):
+            report.with_user(self.stranger)._get_report_values([row["id"]])
+        with self.assertRaises(AccessError):
+            report.with_user(self.customer)._get_report_values([row["id"]], data={"company_id": self.company.id})
+        with self.assertRaises(AccessError):
+            report.with_user(self.customer)._get_report_values([row["id"], row["id"]])
