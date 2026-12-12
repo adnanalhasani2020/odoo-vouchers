@@ -38,6 +38,9 @@ class WorkflowContractTests(unittest.TestCase):
         posting = (ADDON / "models/posting.py").read_text()
         self.assertIn("payment.action_post()", posting)
         self.assertIn("with self.env.cr.savepoint():", posting)
+        controller = (ADDON / "controllers/pages.py").read_text()
+        self.assertIn("account.action_report_payment_receipt", controller)
+        self.assertIn("payment.env", controller)
 
 
 class AmountTests(unittest.TestCase):

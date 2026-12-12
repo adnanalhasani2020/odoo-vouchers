@@ -453,3 +453,20 @@ class TestVoucherWorkflow(TransactionCase):
         row = self.service._approve_and_record(row["id"], 2, self.company.id, True, method_line_id=line.id)
         self.assertEqual(row["state"], "accepted")
         self.assertEqual(row["payment_status"], "linked")
+
+    def test_approve_and_record_native_disbursement(self):
+        inbound = self._cash_method()
+        outbound = inbound.journal_id.outbound_payment_method_line_ids.filtered(lambda l: l.code == "manual")
+        self.assertEqual(len(outbound), 1)
+        outbound.payment_account_id = inbound.payment_account_id
+        self.company.matjari_voucher_posting_enabled = True
+        row = self.client._submit(self.aid, "voucher-outgoing-test-0001",
+                                  **dict(self.values, kind="disbursement"))
+        result = self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=outbound.id)
+        payment = self.env["account.payment"].browse(result["payment_id"])
+        self.assertEqual(result["state"], "accepted")
+        self.assertEqual(result["payment_status"], "linked")
+        self.assertEqual(payment.payment_type, "outbound")
+        self.assertEqual(payment.partner_type, "customer")
+        self.assertEqual(payment.move_id.state, "posted")
+        self.assertEqual(payment.amount, 100)

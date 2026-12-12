@@ -105,13 +105,14 @@
                     <dd t-if="row['native_payment_number']">
                         <t t-out="row['native_payment_number']"/>
                         <a t-if="finance" t-attf-href="/vouchers/view/#{row['id']}/native?company_id=#{cid}">Open in accounting</a>
+                        <a t-if="finance and row['state'] == 'accepted' and row['payment_status'] == 'linked'" t-attf-href="/vouchers/view/#{row['id']}/native/receipt?company_id=#{cid}">Print original Odoo receipt</a>
                     </dd>
                     <dt>Revision</dt><dd t-out="row['revision']"/>
                     <dt>Note</dt><dd class="note" t-out="row['note']"/>
                     <dt t-if="row['cancellation_reason']">Cancellation reason</dt><dd t-if="row['cancellation_reason']" class="note" t-out="row['cancellation_reason']"/>
                 </dl>
                 <p>Approved means recorded in Odoo; it is not independent bank confirmation.</p>
-                <a t-attf-href="/vouchers/view/#{row['id']}/pdf?company_id=#{cid}">Download request PDF</a>
+                <a t-attf-href="/vouchers/view/#{row['id']}/pdf?company_id=#{cid}">Download request record (not payment receipt)</a>
             </div>
             <div class="card" t-if="approval is not None">
                 <h2>Approve and record native Odoo payment</h2>

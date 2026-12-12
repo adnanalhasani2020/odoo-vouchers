@@ -224,8 +224,7 @@ class VoucherPages(http.Controller):
             optional_id(method_line_id), optional_id(payment_id))
         return request.redirect("/vouchers/view/%s?company_id=%s" % (voucher_id, cid or ""), code=303)
 
-    @http.route("/vouchers/view/<int:voucher_id>/native", type="http", auth="user", methods=["GET"])
-    def native_payment(self, voucher_id, company_id=None, **kwargs):
+    def _native_payment_for(self, voucher_id, company_id):
         cid = optional_id(company_id)
         service = self._service()
         side, voucher = service._get(voucher_id, cid)
@@ -236,4 +235,25 @@ class VoucherPages(http.Controller):
             ("id", "=", voucher.payment_id.id), ("company_id", "=", voucher.company_id.id)], limit=1)
         if not payment or payment._matjari_voucher().id != voucher.id:
             raise AccessError("Native payment unavailable.")
+        return voucher, payment
+
+    @http.route("/vouchers/view/<int:voucher_id>/native", type="http", auth="user", methods=["GET"])
+    def native_payment(self, voucher_id, company_id=None, **kwargs):
+        _, payment = self._native_payment_for(voucher_id, company_id)
         return request.redirect("/odoo/customer-payments/%s" % payment.id)
+
+    @http.route("/vouchers/view/<int:voucher_id>/native/receipt", type="http", auth="user", methods=["GET"])
+    def native_receipt(self, voucher_id, company_id=None, **kwargs):
+        voucher, payment = self._native_payment_for(voucher_id, company_id)
+        if voucher.state != "accepted" or voucher._payment_status() != "linked":
+            raise ValidationError("A currently valid posted native payment is required.")
+        # Reuse the exact report action called by Odoo's own Print Receipt button.
+        pdf, kind = payment.env["ir.actions.report"]._render_qweb_pdf(
+            "account.action_report_payment_receipt", [payment.id])
+        if kind != "pdf" or not pdf.startswith(b"%PDF"):
+            raise ValidationError("Native PDF renderer unavailable.")
+        return request.make_response(pdf, headers=[
+            ("Content-Type", "application/pdf"),
+            ("Content-Disposition", 'attachment; filename="odoo-payment-%s.pdf"' % payment.id),
+            ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
+        ])

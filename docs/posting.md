@@ -15,3 +15,5 @@ All routes authenticated JSON-RPC POST under /vouchers/v1. Merchant approval req
 Upgrade 20.0.1.3.0 migrates legacy accepted rows without payment_id to confirmed, preserving request history and revision. No historical payment creation or deletion. The migration and constraint require runtime upgrade testing.
 
 Original native payment number is displayed for valid linked/canceled/reversed payment. Authorized accountant can open original Odoo Customer Payments form from voucher detail; original form has a scoped Voucher request smart button. No core edits. Native Odoo access and active company selection apply.
+
+The accountant may download the original Odoo payment receipt directly from voucher detail, using account.action_report_payment_receipt under native accounting access. This is distinct from the request record PDF and is unavailable for canceled/reversed/invalid links. The native report renderer requires runtime testing.
