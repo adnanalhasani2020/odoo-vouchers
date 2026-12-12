@@ -305,3 +305,84 @@ class TestVoucherWorkflow(TransactionCase):
             report.with_user(self.customer)._get_report_values([row["id"]], data={"company_id": self.company.id})
         with self.assertRaises(AccessError):
             report.with_user(self.customer)._get_report_values([row["id"], row["id"]])
+
+    def test_reviewer_cannot_post_or_link(self):
+        reviewer = self.env["res.users"].create({
+            "name": "Voucher reviewer", "login": "voucher-reviewer-test",
+            "company_id": self.company.id, "company_ids": [Command.set([self.company.id])],
+            "group_ids": [Command.set([self.env.ref("base.group_user").id])],
+        })
+        self.company.matjari_account_manager_ids = [Command.link(reviewer.id)]
+        scoped = self.service.with_user(reviewer)
+        row = self._submit()
+        with self.assertRaises(AccessError):
+            scoped._detail(row["id"], self.company.id)
+        self.company.matjari_voucher_reviewer_ids = [Command.link(reviewer.id)]
+        self.assertFalse(reviewer.with_user(reviewer).has_group("account.group_account_manager"))
+        row = scoped._decide(row["id"], 1, "accept", self.company.id)
+        self.assertEqual(row["state"], "accepted")
+        for call in (
+            lambda: scoped._posting_options(row["id"], self.company.id),
+            lambda: scoped._post_payment(row["id"], 2, self.company.id, 1, True),
+            lambda: scoped._link_payment(row["id"], 2, 1, self.company.id),
+            lambda: scoped._settlement_options(row["id"], self.company.id),
+            lambda: scoped._cancel_resolve(row["id"], 2, self.company.id, "test"),
+            lambda: scoped._create_reversal(row["id"], 2, self.company.id, True, "test"),
+        ):
+            with self.assertRaises(AccessError):
+                call()
+        self.company.matjari_account_manager_ids = [Command.unlink(reviewer.id)]
+        with self.assertRaises(AccessError):
+            scoped._detail(row["id"], self.company.id)
+
+    def test_activity_report_scope(self):
+        row = self._submit()
+        day = self.values["payment_date"]
+        report = self.client._activity_report(day, day)
+        self.assertFalse(report["accounting_totals"])
+        self.assertEqual(report["rows"][0]["count"], 1)
+        self.assertEqual(report["rows"][0]["requested_amount"], 100)
+        self.assertFalse(self.service.with_user(self.stranger)._activity_report(day, day)["rows"])
+        with self.assertRaises(ValidationError):
+            self.client._activity_report("2020-01-01", day)
+        self.service._decide(row["id"], 1, "accept", self.company.id)
+        self.assertEqual(self.client._activity_report(day, day)["rows"][0]["state"], "accepted")
+
+    def test_native_invoice_partial_settlement(self):
+        line = self._cash_method()
+        self.company.matjari_voucher_posting_enabled = True
+        accounts = self.env["account.account"].with_company(self.company)
+        revenue = accounts.create({
+            "name": "Voucher test revenue", "code": "VTESTREV", "account_type": "income",
+            "company_ids": [Command.set([self.company.id])],
+        })
+        journal = self.env["account.journal"].create({
+            "name": "Voucher test sales", "code": "VTS", "type": "sale",
+            "company_id": self.company.id, "default_account_id": revenue.id,
+        })
+        invoice = self.env["account.move"].create({
+            "move_type": "out_invoice", "partner_id": self.customer.partner_id.id,
+            "company_id": self.company.id, "journal_id": journal.id,
+            "invoice_date": fields.Date.today(), "currency_id": self.company.currency_id.id,
+            "invoice_line_ids": [Command.create({
+                "name": "Test service", "quantity": 1, "price_unit": 150,
+                "account_id": revenue.id, "tax_ids": [Command.clear()],
+            })],
+        })
+        invoice.action_post()
+        row = self._submit()
+        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self.service._post_payment(row["id"], 2, self.company.id, line.id, True)
+        options = self.service._settlement_options(row["id"], self.company.id)
+        self.assertEqual(options["available"], 100)
+        self.assertIn(invoice.id, [i["invoice_id"] for i in options["rows"]])
+        with self.assertRaises(AccessError):
+            self.client._settle_invoice(row["id"], 3, None, invoice.id, True)
+        result = self.service._settle_invoice(row["id"], 3, self.company.id, invoice.id, True)
+        self.assertEqual(result["allocated"], 100)
+        self.assertEqual(invoice.amount_residual, 50)
+        allocations = self.client._settlement_history(row["id"])
+        self.assertEqual(allocations["available"], 0)
+        self.assertEqual(allocations["rows"][0]["amount"], 100)
+        with self.assertRaises(ValidationError):
+            self.service._settle_invoice(row["id"], 4, self.company.id, invoice.id, True)
