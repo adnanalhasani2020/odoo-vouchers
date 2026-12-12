@@ -60,6 +60,9 @@ class VoucherPosting(models.Model):
     @api.model
     def _posting_options(self, voucher_id, company_id):
         voucher = self._posting_request(voucher_id, company_id)
+        return self._posting_choices(voucher)
+
+    def _posting_choices(self, voucher):
         return {"revision": voucher.revision, "posting_enabled": voucher.company_id.matjari_voucher_posting_enabled, "rows": [
             {"journal_id": line.journal_id.id, "journal": line.journal_id.name,
              "method_line_id": line.id, "method": line.name}
@@ -68,6 +71,9 @@ class VoucherPosting(models.Model):
     @api.model
     def _payment_candidates(self, voucher_id, company_id):
         voucher = self._posting_request(voucher_id, company_id)
+        return self._find_payment_candidates(voucher)
+
+    def _find_payment_candidates(self, voucher):
         payments = self._native_env(voucher)["account.payment"].search([
             ("company_id", "=", voucher.company_id.id),
             ("partner_id", "=", voucher.partner_snapshot_id.id),
@@ -81,7 +87,8 @@ class VoucherPosting(models.Model):
         linked = self._records().search([("payment_id", "in", matched.ids)]).mapped("payment_id").ids
         return {"rows": [{"id": p.id, "name": p.name or "", "state": p.state,
                           "already_linked": p.id in linked,
-                          "matches": voucher._matches_payment(p.sudo().with_context({}))}
+                          "matches": (voucher._matches_payment(p.sudo().with_context({}))
+                                      and not p.move_id.reversal_move_ids.filtered(lambda m: m.state != "cancel"))}
                          for p in matched[:100]], "truncated": len(payments) > 100}
 
     @api.model
@@ -137,3 +144,41 @@ class VoucherPosting(models.Model):
                        "posted_at": fields.Datetime.now(), "revision": voucher.revision + 1})
         voucher._event(self.env.uid, "merchant", "post_payment")
         return voucher._summary()
+
+    @api.model
+    def _approval_request(self, voucher_id, company_id, lock=False):
+        side, voucher = self._get(voucher_id, company_id, lock=lock)
+        if side != "merchant":
+            raise AccessError(_("Merchant accountant required."))
+        self._require_finance()
+        if (voucher.state != "pending" or voucher.proposer_side != "customer"
+                or voucher.proposer_id.id == self.env.uid or voucher.payment_id):
+            raise ValidationError(_("A pending customer proposal is required."))
+        self._require_active(voucher.account_id)
+        self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
+        return voucher
+
+    @api.model
+    def _approval_options(self, voucher_id, company_id):
+        voucher = self._approval_request(voucher_id, company_id)
+        return {"posting": self._posting_choices(voucher),
+                "candidates": self._find_payment_candidates(voucher)}
+
+    @api.model
+    def _approve_and_record(self, voucher_id, revision, company_id, confirmed,
+                            method_line_id=None, payment_id=None):
+        """Accept and create native payment, or accept and link existing payment, atomically."""
+        if confirmed is not True:
+            raise ValidationError(_("Confirm that the money was actually received or paid."))
+        if (method_line_id is None) == (payment_id is None):
+            raise ValidationError(_("Choose exactly one native payment or payment method."))
+        target = record_id(payment_id if payment_id is not None else method_line_id)
+        # Roll back consent, events, mail, payment and move together even if a
+        # server-side caller catches a validation error.
+        with self.env.cr.savepoint():
+            voucher = self._approval_request(voucher_id, company_id, lock=True)
+            voucher._check_revision(revision)
+            accepted = self._decide(voucher.id, revision, "accept", company_id)
+            if payment_id is not None:
+                return self._link_payment(voucher.id, accepted["revision"], target, company_id)
+            return self._post_payment(voucher.id, accepted["revision"], company_id, target, True)
