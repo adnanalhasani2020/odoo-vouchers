@@ -40,3 +40,25 @@ class BusinessVoucherAPI(http.Controller):
     def approve(self, company_id, request_id, revision, confirmed, method_line_id=None, payment_id=None):
         return self._service()._approve_and_record(company_id, request_id, revision, confirmed,
                                                   method_line_id, payment_id)
+
+    @http.route("/vouchers/v1/business/counter", type="jsonrpc", auth="user", methods=["POST"])
+    def counter(self, company_id, request_id, revision, amount, payment_date, method,
+                reference="", note="", reason=""):
+        return self._service()._counter(company_id, request_id, revision, amount, payment_date,
+                                         method, reference, note, reason)
+
+    @http.route("/vouchers/v1/business/cancel/request", type="jsonrpc", auth="user", methods=["POST"])
+    def cancel_request(self, company_id, request_id, revision, reason):
+        return self._service()._cancel_request(company_id, request_id, revision, reason)
+
+    @http.route("/vouchers/v1/business/cancel/decide", type="jsonrpc", auth="user", methods=["POST"])
+    def cancel_decide(self, company_id, request_id, revision, accept, reason=""):
+        return self._service()._cancel_decide(company_id, request_id, revision, accept, reason)
+
+    @http.route("/vouchers/v1/business/cancel/withdraw", type="jsonrpc", auth="user", methods=["POST"])
+    def cancel_withdraw(self, company_id, request_id, revision):
+        return self._service()._cancel_withdraw(company_id, request_id, revision)
+
+    @http.route("/vouchers/v1/business/cancel/resolve", type="jsonrpc", auth="user", methods=["POST"])
+    def cancel_resolve(self, company_id, request_id, revision, reason, reversal_id=None):
+        return self._service()._cancel_resolve(company_id, request_id, revision, reason, reversal_id)

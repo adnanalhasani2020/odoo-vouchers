@@ -1,6 +1,6 @@
 {
     "name": "Matjari Business Vouchers",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "summary": "Bilateral requests and independent native company payments",
     "license": "LGPL-3",
     "depends": ["matjari_vouchers"],

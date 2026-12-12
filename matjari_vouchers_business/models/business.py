@@ -37,6 +37,8 @@ class BusinessVoucher(models.Model):
     payee_id = fields.Many2one("res.company", required=True, ondelete="restrict", index=True)
     origin_id = fields.Many2one("res.company", required=True, ondelete="restrict")
     origin_actor_id = fields.Many2one("res.users", required=True, ondelete="restrict")
+    proposer_id = fields.Many2one("res.company", ondelete="restrict", copy=False)
+    proposer_actor_id = fields.Many2one("res.users", ondelete="restrict", copy=False)
     currency_id = fields.Many2one("res.currency", required=True, ondelete="restrict")
     amount = fields.Monetary(required=True)
     payment_date = fields.Date(required=True)
@@ -45,7 +47,7 @@ class BusinessVoucher(models.Model):
     note = fields.Text()
     state = fields.Selection([("pending", "Pending"), ("recipient_recorded", "Recipient recorded"),
                               ("accepted", "Both recorded"), ("rejected", "Rejected"),
-                              ("withdrawn", "Withdrawn")], default="pending", required=True, index=True)
+                              ("withdrawn", "Withdrawn"), ("cancelled", "Cancelled")], default="pending", required=True, index=True)
     revision = fields.Integer(default=1, required=True)
     request_key = fields.Char(required=True, copy=False)
     request_digest = fields.Char(required=True, copy=False)
@@ -137,7 +139,7 @@ class BusinessVoucher(models.Model):
             return previous._summary(company)
         values["amount"] = float(values["amount"])
         row = self._records().create(dict(values, payer_id=payer.id, payee_id=payee.id,
-            origin_id=company.id, origin_actor_id=self.env.uid, request_key=request_key, request_digest=digest))
+            origin_id=company.id, origin_actor_id=self.env.uid, proposer_id=company.id, proposer_actor_id=self.env.uid, request_key=request_key, request_digest=digest))
         sides = self.env["matjari.business.voucher.side"].sudo().with_context({})
         sides.create([
             {"request_id": row.id, "company_id": payer.id, "kind": "disbursement",
@@ -161,6 +163,14 @@ class BusinessVoucher(models.Model):
             row.side_ids.invalidate_recordset()
         return company, row
 
+    def _proposer(self):
+        self.ensure_one()
+        return self.proposer_id or self.origin_id
+
+    def _proposer_actor(self):
+        self.ensure_one()
+        return self.proposer_actor_id or self.origin_actor_id
+
     def _side(self, company):
         self.ensure_one()
         side = self.side_ids.filtered(lambda s: s.company_id == company)
@@ -173,6 +183,9 @@ class BusinessVoucher(models.Model):
         self.env["matjari.business.voucher.event"].sudo().with_context({}).create({
             "request_id": self.id, "company_id": company.id, "actor_id": actor_id,
             "action": action, "reason": reason, "revision": self.revision, "state_after": self.state,
+            "snapshot": {"amount": self.amount, "currency_id": self.currency_id.id,
+                         "payment_date": fields.Date.to_string(self.payment_date), "method": self.method,
+                         "reference": self.reference or "", "note": self.note or "", "proposer_id": self._proposer().id},
         })
 
     def _summary(self, company):
@@ -182,7 +195,7 @@ class BusinessVoucher(models.Model):
         own_status, other_status = own._payment_status(), other._payment_status()
         return {"id": self.id, "payer_id": self.payer_id.id, "payer": self.payer_id.name,
                 "payee_id": self.payee_id.id, "payee": self.payee_id.name,
-                "origin_id": self.origin_id.id, "state": self.state, "revision": self.revision,
+                "origin_id": self.origin_id.id, "proposer_id": self._proposer().id, "state": self.state, "revision": self.revision,
                 "amount": self.amount, "currency_id": self.currency_id.id, "currency": self.currency_id.name,
                 "payment_date": fields.Date.to_string(self.payment_date), "method": self.method,
                 "reference": self.reference or "", "note": self.note or "",
@@ -205,7 +218,7 @@ class BusinessVoucher(models.Model):
         if before_id is not None:
             domain.append(("id", "<", record_id(before_id)))
         if state is not None:
-            if state not in ("pending", "recipient_recorded", "accepted", "rejected", "withdrawn"):
+            if state not in ("pending", "recipient_recorded", "accepted", "rejected", "withdrawn", "cancelled"):
                 raise ValidationError(_("Invalid state."))
             domain.append(("state", "=", state))
         rows = self._records().search(domain, order="id desc", limit=51)
@@ -221,7 +234,7 @@ class BusinessVoucher(models.Model):
         events = self.env["matjari.business.voucher.event"].sudo().with_context({}).search(
             domain, order="id desc", limit=51)
         return {"rows": [{"id": e.id, "company_id": e.company_id.id, "action": e.action,
-                 "reason": e.reason or "", "revision": e.revision, "state": e.state_after,
+                 "reason": e.reason or "", "revision": e.revision, "state": e.state_after, "snapshot": e.snapshot or {},
                  "date": fields.Datetime.to_string(e.create_date)} for e in events[:50]],
                 "next_before_id": events[49].id if len(events) > 50 else None}
 
@@ -236,7 +249,7 @@ class BusinessVoucher(models.Model):
         if row.state != "pending" or any(row.side_ids.mapped("payment_id")):
             raise ValidationError(_("Recorded requests require accounting correction, not withdrawal."))
         reason = clean_text(reason, 1000)
-        if action == "reject" and company != row.origin_id and self.env.uid != row.origin_actor_id.id:
+        if action == "reject" and company != row._proposer() and self.env.uid != row._proposer_actor().id:
             if not reason:
                 raise ValidationError(_("Rejection reason required."))
             state = "rejected"
@@ -263,10 +276,12 @@ class BusinessVoucher(models.Model):
                 or row.currency_id != company.currency_id or row.currency_id != other.currency_id
                 or own.payment_id):
             raise ValidationError(_("Company identity or currency changed, or already recorded."))
-        if row.state == "pending" and company != row.origin_id and self.env.uid != row.origin_actor_id.id:
+        if row.cancellation_state in ("pending", "agreed", "resolved"):
+            raise ValidationError(_("Resolve cancellation before recording."))
+        if row.state == "pending" and company != row._proposer() and self.env.uid != row._proposer_actor().id:
             if remote.payment_id:
                 raise ValidationError(_("Unexpected existing payment."))
-        elif row.state == "recipient_recorded" and company == row.origin_id:
+        elif row.state == "recipient_recorded" and company == row._proposer():
             if remote._payment_status() != "linked" or remote.actor_id.id == self.env.uid:
                 raise ValidationError(_("Separate authorized accountants and a valid first payment are required."))
         else:
@@ -353,3 +368,4 @@ class BusinessVoucherEvent(models.Model):
     reason = fields.Text()
     revision = fields.Integer(required=True)
     state_after = fields.Char(required=True)
+    snapshot = fields.Json(default=dict)

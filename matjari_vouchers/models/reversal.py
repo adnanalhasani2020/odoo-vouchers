@@ -15,12 +15,16 @@ class VoucherReversal(models.Model):
 
     def _reversal_matches(self, reversal):
         self.ensure_one()
-        original = self.payment_id.move_id
+        return self._matches_native_reversal(self, reversal)
+
+    @api.model
+    def _matches_native_reversal(self, voucher, reversal):
+        original = voucher.payment_id.move_id
         if (not original or not reversal or original.state != "posted"
-                or not self._matches_payment(self.payment_id)
+                or not voucher._matches_payment(voucher.payment_id)
                 or original.move_type != "entry" or reversal.move_type != "entry"
                 or reversal.state != "posted" or reversal.reversed_entry_id != original
-                or reversal.company_id != self.company_id
+                or reversal.company_id != voucher.company_id
                 or reversal.journal_id != original.journal_id
                 or reversal.date < original.date
                 or original.reversal_move_ids.filtered(lambda m: m.state != "cancel") != reversal
