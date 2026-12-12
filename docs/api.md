@@ -26,3 +26,5 @@ Native accountant posting and bilateral cancellation: see [posting.md](posting.m
 Inbox filters: list accepts optional kind (receipt/disbursement), direction (incoming/outgoing relative to original sender), cancellation_state, query (reference substring up to 120 characters). Each row marks whether current side owes a proposal or cancellation decision. counts accepts company_id/account_id and returns counts by request state, total, pending-review counts and awaiting_accounting. No accounting totals or balance duplication.
 
 Correction, reversal, web inbox and PDF: see [correction.md](correction.md). Payment status also includes reversed and needs_review for unlinked native reversals. The request report is not a native payment receipt.
+
+Optional same-database business-to-business vouchers use /vouchers/v1/business/*, see [business.md](business.md). Customer vouchers retain the unified approval contract. No cross-company access or company identity inferred from personal accounts.

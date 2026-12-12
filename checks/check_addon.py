@@ -7,7 +7,7 @@ import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ADDON = ROOT / "matjari_vouchers"
-for addon in (ADDON, ROOT / "matjari_vouchers_family"):
+for addon in (ADDON, ROOT / "matjari_vouchers_family", ROOT / "matjari_vouchers_business"):
     for path in addon.rglob("*.py"):
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 manifest = ast.literal_eval((ADDON / "__manifest__.py").read_text())
@@ -56,6 +56,26 @@ class FamilyContractTests(unittest.TestCase):
         self.assertIn("._settlement_history(", model)
         for operation in (".create(", ".write(", ".unlink(", ".reconcile(", "action_post("):
             self.assertNotIn(operation, model)
+
+
+class BusinessContractTests(unittest.TestCase):
+    def test_optional_native_business_adapter(self):
+        addon = ROOT / "matjari_vouchers_business"
+        manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
+        self.assertEqual(manifest["depends"], ["matjari_vouchers"])
+        self.assertFalse(manifest["auto_install"])
+        for rel in manifest["data"]:
+            ET.parse(addon / rel)
+        model = (addon / "models/business.py").read_text()
+        self.assertIn("._create_native_payment(", model)
+        self.assertIn("._get_matching_native_payment(", model)
+        self.assertIn("._native_payment_claimed_ids(", model)
+        self.assertIn("UNIQUE(payment_id)", model)
+        self.assertIn("._lock_pair(", model)
+        self.assertIn("._manager(", model)
+        self.assertNotIn('["account.payment"].create(', model)
+        self.assertNotIn("action_post(", model)
+        self.assertNotIn('"other_payment_id"', model)
 
 
 class AmountTests(unittest.TestCase):

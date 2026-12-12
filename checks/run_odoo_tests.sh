@@ -18,8 +18,8 @@ TAGS=/matjari_vouchers
 if [[ "$MODE" == full ]]; then
   : "${FAMILY_DIR:?Set FAMILY_DIR to compatible family checkout}"
   ADDONS="$ADDONS,$FAMILY_DIR"
-  MODULES="$MODULES,matjari_vouchers_family"
-  TAGS="$TAGS,/matjari_vouchers_family"
+  MODULES="$MODULES,matjari_vouchers_family,matjari_vouchers_business"
+  TAGS="$TAGS,/matjari_vouchers_family,/matjari_vouchers_business"
 fi
 exec "$PYTHON" "$ODOO_DIR/odoo-bin" \
   --addons-path="$ADDONS" -d "$ODOO_DB" -i "$MODULES" \
