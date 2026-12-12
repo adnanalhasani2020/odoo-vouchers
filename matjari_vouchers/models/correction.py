@@ -1,3 +1,5 @@
+import re
+
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
@@ -28,6 +30,8 @@ class VoucherCorrection(models.Model):
         self._require_contact(original.account_id, original.partner_snapshot_id)
         if original.replacement_ids:
             raise ValidationError(_("A replacement already exists. Review it before creating another request."))
+        if not isinstance(request_key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,80}", request_key):
+            raise ValidationError(_("Invalid retry key."))
         # Never repurpose a request created by another API call.
         if self._records().search_count([
                 ("account_id", "=", original.account_id.id), ("origin", "=", side),
