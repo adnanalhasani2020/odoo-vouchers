@@ -223,7 +223,8 @@ class Voucher(models.Model):
         return side, voucher
 
     @api.model
-    def _list_requests(self, company_id=None, account_id=None, state=None, before_id=None):
+    def _inbox_domain(self, company_id=None, account_id=None, state=None, kind=None,
+                      direction=None, cancellation_state=None, query=""):
         side, domain = self._party_domain(company_id)
         domain = [("account_id." + key, op, value) for key, op, value in domain]
         if side == "merchant":
@@ -234,11 +235,51 @@ class Voucher(models.Model):
             if not isinstance(state, str) or state not in dict(STATES):
                 raise ValidationError(_("Invalid state."))
             domain.append(("state", "=", state))
+        if kind is not None:
+            if not isinstance(kind, str) or kind not in dict(KINDS):
+                raise ValidationError(_("Invalid kind."))
+            domain.append(("kind", "=", kind))
+        if direction is not None:
+            if direction not in ("incoming", "outgoing"):
+                raise ValidationError(_("Invalid direction."))
+            domain.append(("origin", "=" if direction == "outgoing" else "!=", side))
+        if cancellation_state is not None:
+            if cancellation_state not in ("none", "pending", "rejected", "agreed", "resolved", "withdrawn"):
+                raise ValidationError(_("Invalid cancellation state."))
+            domain.append(("cancellation_state", "=", cancellation_state))
+        query = clean_text(query, 120)
+        if query:
+            domain.append(("reference", "ilike", query))
+        return side, domain
+
+    @api.model
+    def _list_requests(self, company_id=None, account_id=None, state=None, before_id=None,
+                       kind=None, direction=None, cancellation_state=None, query=""):
+        side, domain = self._inbox_domain(company_id, account_id, state, kind, direction, cancellation_state, query)
         if before_id is not None:
             domain.append(("id", "<", record_id(before_id)))
         records = self._records().search(domain, order="id desc", limit=51)
-        return {"rows": [r._summary() for r in records[:50]],
-                "next_before_id": records[49].id if len(records) > 50 else None}
+        rows = []
+        for voucher in records[:50]:
+            data = voucher._summary()
+            data["awaiting_my_review"] = voucher.state == "pending" and voucher.proposer_side != side
+            data["awaiting_my_cancellation_decision"] = (
+                voucher.cancellation_state == "pending" and voucher.cancellation_side != side)
+            rows.append(data)
+        return {"rows": rows, "next_before_id": records[49].id if len(records) > 50 else None}
+
+    @api.model
+    def _counts(self, company_id=None, account_id=None):
+        side, domain = self._inbox_domain(company_id, account_id)
+        records = self._records()
+        counts = {key: 0 for key, _label in STATES}
+        for state, count in records._read_group(domain, ["state"], ["__count"]):
+            counts[state] = count
+        return {"states": counts, "total": sum(counts.values()),
+                "awaiting_my_review": records.search_count(domain + [
+                    ("state", "=", "pending"), ("proposer_side", "!=", side)]),
+                "awaiting_my_cancellation_decision": records.search_count(domain + [
+                    ("cancellation_state", "=", "pending"), ("cancellation_side", "!=", side)])}
 
     @api.model
     def _detail(self, voucher_id, company_id=None):
