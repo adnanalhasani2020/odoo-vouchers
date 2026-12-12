@@ -1,3 +1,8 @@
+import base64
+import io
+
+from PIL import Image
+
 from odoo import Command, fields
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import TransactionCase, tagged
@@ -105,3 +110,27 @@ class TestVoucherWorkflow(TransactionCase):
             self.client._link_payment(row["id"], 2, 2147483647, None)
         with self.assertRaises(AccessError):
             self.service._link_payment(row["id"], 2, 2147483647, self.company.id)
+
+    def test_proof_is_scoped_and_revisioned(self):
+        row = self._submit()
+        buffer = io.BytesIO()
+        Image.new("RGB", (2, 2), "white").save(buffer, format="PNG")
+        data = base64.b64encode(buffer.getvalue()).decode("ascii")
+        with self.assertRaises(ValidationError):
+            self.client._attach_proof(row["id"], 1, "not-base64")
+        with self.assertRaises(AccessError):
+            self.service._attach_proof(row["id"], 1, data, self.company.id)
+        result = self.client._attach_proof(row["id"], 1, data)
+        proof = result["proof"]
+        self.assertEqual(result["voucher"]["revision"], 2)
+        self.assertEqual(self.service._proofs(row["id"], self.company.id)["rows"][0]["id"], proof["id"])
+        self.assertEqual(self.client._proof_content(row["id"], proof["id"])["data"], data)
+        with self.assertRaises(AccessError):
+            self.service.with_user(self.stranger)._proof_content(row["id"], proof["id"])
+        with self.assertRaises(AccessError):
+            self.env["matjari.voucher.proof"].with_user(self.customer).browse(proof["id"]).read(["data"])
+        with self.assertRaises(ValidationError):
+            self.client._attach_proof(row["id"], 2, data)
+        with self.assertRaises(ValidationError):
+            self.service._decide(row["id"], 1, "accept", self.company.id)
+        self.assertEqual(self.service._decide(row["id"], 2, "accept", self.company.id)["state"], "accepted")
