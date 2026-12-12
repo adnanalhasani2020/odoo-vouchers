@@ -47,3 +47,27 @@ class VoucherRequests(http.Controller):
     @http.route("/vouchers/v1/proof/content", type="jsonrpc", auth="user", methods=["POST"])
     def proof_content(self, voucher_id, proof_id, company_id=None):
         return self._service()._proof_content(voucher_id, proof_id, company_id)
+
+    @http.route("/vouchers/v1/post/options", type="jsonrpc", auth="user", methods=["POST"])
+    def post_options(self, voucher_id, company_id):
+        return self._service()._posting_options(voucher_id, company_id)
+
+    @http.route("/vouchers/v1/post/candidates", type="jsonrpc", auth="user", methods=["POST"])
+    def post_candidates(self, voucher_id, company_id):
+        return self._service()._payment_candidates(voucher_id, company_id)
+
+    @http.route("/vouchers/v1/post/confirm", type="jsonrpc", auth="user", methods=["POST"])
+    def post_confirm(self, voucher_id, revision, company_id, method_line_id, confirmed):
+        return self._service()._post_payment(voucher_id, revision, company_id, method_line_id, confirmed)
+
+    @http.route("/vouchers/v1/cancel/request", type="jsonrpc", auth="user", methods=["POST"])
+    def cancel_request(self, voucher_id, revision, reason, company_id=None):
+        return self._service()._cancel_request(voucher_id, revision, reason, company_id)
+
+    @http.route("/vouchers/v1/cancel/decide", type="jsonrpc", auth="user", methods=["POST"])
+    def cancel_decide(self, voucher_id, revision, accept, reason="", company_id=None):
+        return self._service()._cancel_decide(voucher_id, revision, accept, reason, company_id)
+
+    @http.route("/vouchers/v1/cancel/resolve", type="jsonrpc", auth="user", methods=["POST"])
+    def cancel_resolve(self, voucher_id, revision, company_id, reason):
+        return self._service()._cancel_resolve(voucher_id, revision, company_id, reason)
