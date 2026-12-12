@@ -227,3 +227,21 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertEqual(row["state"], "cancelled")
         self.assertEqual(row["payment_status"], "cancelled")
         self.assertEqual(row["payment_id"], payment.id)
+
+    def test_inbox_filters_and_counts(self):
+        row = self._submit()
+        self.assertEqual(self.client._counts()["awaiting_my_review"], 0)
+        self.assertEqual(self.service._counts(self.company.id)["awaiting_my_review"], 1)
+        self.assertEqual(self.client._list_requests(direction="outgoing", kind="receipt", query="TEST")["rows"][0]["id"], row["id"])
+        self.assertFalse(self.client._list_requests(direction="incoming")["rows"])
+        self.assertFalse(self.client._list_requests(kind="disbursement")["rows"])
+        self.assertTrue(self.service._list_requests(company_id=self.company.id)["rows"][0]["awaiting_my_review"])
+        self.assertEqual(self.service.with_user(self.stranger)._counts()["total"], 0)
+        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self.client._cancel_request(row["id"], 2, "Correction")
+        self.assertEqual(self.service._counts(self.company.id)["awaiting_my_cancellation_decision"], 1)
+        with self.assertRaises(AccessError):
+            self.service._cancel_withdraw(row["id"], 3, self.company.id)
+        row = self.client._cancel_withdraw(row["id"], 3)
+        self.assertEqual(row["cancellation_state"], "withdrawn")
+        self.assertEqual(self.service._counts(self.company.id)["awaiting_my_cancellation_decision"], 0)
