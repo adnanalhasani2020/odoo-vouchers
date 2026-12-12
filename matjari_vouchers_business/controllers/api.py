@@ -86,3 +86,7 @@ class BusinessVoucherAPI(http.Controller):
     @http.route("/vouchers/v1/business/proof/content", type="jsonrpc", auth="user", methods=["POST"])
     def proof_content(self, company_id, request_id, proof_id):
         return self._service()._proof_content(company_id, request_id, proof_id)
+
+    @http.route("/vouchers/v1/business/report", type="jsonrpc", auth="user", methods=["POST"])
+    def report(self, company_id, start_date, end_date, counterparty_id=None):
+        return self._service()._activity_report(company_id, start_date, end_date, counterparty_id)

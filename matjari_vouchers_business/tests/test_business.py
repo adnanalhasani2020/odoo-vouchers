@@ -1,3 +1,8 @@
+import base64
+import io
+
+from PIL import Image
+
 from odoo import Command, fields
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import TransactionCase, tagged
@@ -224,3 +229,45 @@ class TestBusinessVouchers(TransactionCase):
         own = self.actor(self.b)._settlement_history(self.b.id, rid)
         self.assertEqual([r["invoice_id"] for r in own["rows"]], [invoice.id])
         self.assertEqual(own["available"], 0)
+
+    def test_private_proof_and_revision(self):
+        row = self.submit()
+        rid = row["id"]
+        buffer = io.BytesIO()
+        Image.new("RGB", (3, 3), "white").save(buffer, format="PNG")
+        data = base64.b64encode(buffer.getvalue()).decode("ascii")
+        with self.assertRaises(AccessError):
+            self.actor(self.b)._attach_proof(self.b.id, rid, 1, data)
+        with self.assertRaises(ValidationError):
+            self.actor(self.a)._attach_proof(self.a.id, rid, 1, "bad-base64!")
+        added = self.actor(self.a)._attach_proof(self.a.id, rid, 1, data)
+        self.assertEqual(added["voucher"]["revision"], 2)
+        pid = added["proof"]["id"]
+        self.assertEqual(self.actor(self.b)._proof_content(self.b.id, rid, pid)["data"], data)
+        with self.assertRaises(AccessError):
+            self.actor(self.c)._proof_content(self.c.id, rid, pid)
+        with self.assertRaises(AccessError):
+            self.env["matjari.business.voucher.proof"].with_user(self.users[self.b.id]).browse(pid).read(["data"])
+        with self.assertRaises(ValidationError):
+            self.actor(self.a)._attach_proof(self.a.id, rid, 2, data)
+        with self.assertRaises(ValidationError):
+            self.actor(self.b)._counter(self.b.id, rid, 1, "90", row["payment_date"], "cash", reason="Changed")
+        updated = self.actor(self.b)._counter(self.b.id, rid, 2, "90", row["payment_date"], "cash", reason="Changed")
+        self.assertEqual(updated["revision"], 3)
+        self.assertEqual(self.actor(self.b)._proofs(self.b.id, rid)["rows"][0]["revision"], 2)
+
+    def test_business_report_scope(self):
+        row = self.submit()
+        day = row["payment_date"]
+        own = self.actor(self.a)._activity_report(self.a.id, day, day)
+        self.assertFalse(own["accounting_totals"])
+        self.assertEqual(own["rows"][0]["direction"], "pay")
+        self.assertEqual(own["rows"][0]["requested_amount"], 100)
+        other = self.actor(self.b)._activity_report(self.b.id, day, day, self.a.id)
+        self.assertEqual(other["rows"][0]["direction"], "receive")
+        self.assertFalse(self.actor(self.c)._activity_report(self.c.id, day, day)["rows"])
+        self.assertFalse(self.actor(self.a)._activity_report(self.a.id, day, day, self.c.id)["rows"])
+        with self.assertRaises(AccessError):
+            self.actor(self.c)._activity_report(self.a.id, day, day)
+        with self.assertRaises(ValidationError):
+            self.actor(self.a)._activity_report(self.a.id, "2020-01-01", day)

@@ -17,6 +17,7 @@
     <template id="business_inbox">
         <t t-call="matjari_vouchers.voucher_layout">
             <h1 t-out="company"/>
+            <p><a t-attf-href="/vouchers/business/report?company_id=#{cid}">Business activity report</a></p>
             <p><a href="/vouchers/business">Switch company</a> · <a t-attf-href="/vouchers/business/new?company_id=#{cid}">New business voucher</a></p>
             <form action="/vouchers/business" method="get" class="fields">
                 <input type="hidden" name="company_id" t-att-value="cid"/>
@@ -190,6 +191,28 @@
                 <h2>Recent activity</h2>
                 <p t-foreach="history" t-as="event"><t t-out="event['date']"/> · <t t-out="event['action']"/> · <t t-out="event['reason']"/></p>
             </div>
+        </t>
+    </template>
+    <template id="business_report">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <a t-attf-href="/vouchers/business?company_id=#{cid}">Back to inbox</a>
+            <h1>Business voucher activity</h1>
+            <form method="get" action="/vouchers/business/report" class="fields">
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <input type="hidden" name="counterparty_id" t-att-value="counterparty_id"/>
+                <label>From <input type="date" name="start_date" t-att-value="report['start_date']" required="required"/></label>
+                <label>To <input type="date" name="end_date" t-att-value="report['end_date']" required="required"/></label>
+                <button>Apply</button>
+            </form>
+            <p class="meta">Requested amounts grouped by date, counterparty, currency and current state. Not accounting balances or cash flow.</p>
+            <p><a t-attf-href="/vouchers/business/report/csv?company_id=#{cid}&amp;start_date=#{report['start_date']}&amp;end_date=#{report['end_date']}&amp;counterparty_id=#{counterparty_id}">Export CSV (Excel compatible)</a></p>
+            <div class="card" t-foreach="report['rows']" t-as="item">
+                <p t-out="item['counterparty']"/>
+                <strong><t t-out="item['requested_amount']"/> <t t-out="item['currency']"/></strong>
+                <p><t t-out="item['direction']"/> · <t t-out="item['state']"/> · <t t-out="item['count']"/> requests</p>
+                <a t-if="not counterparty_id" t-attf-href="/vouchers/business/report?company_id=#{cid}&amp;start_date=#{report['start_date']}&amp;end_date=#{report['end_date']}&amp;counterparty_id=#{item['counterparty_id']}">Filter this counterparty</a>
+            </div>
+            <p t-if="not report['rows']">No matching requests.</p>
         </t>
     </template>
 </odoo>

@@ -1,4 +1,6 @@
 import base64
+import csv
+import io
 from uuid import uuid4
 
 from odoo import fields, http
@@ -148,5 +150,36 @@ class BusinessVoucherPages(http.Controller):
         return request.make_response(pdf, headers=[
             ("Content-Type", "application/pdf"),
             ("Content-Disposition", 'attachment; filename="odoo-payment-%s.pdf"' % payment.id),
+            ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
+        ])
+
+    @http.route("/vouchers/business/report", type="http", auth="user", methods=["GET"])
+    def activity_report(self, company_id, start_date=None, end_date=None, counterparty_id=None, **kwargs):
+        cid = optional_id(company_id)
+        service = self._service()
+        today = fields.Date.today()
+        start_date = start_date or today.replace(day=1).isoformat()
+        end_date = end_date or today.isoformat()
+        report = service._activity_report(cid, start_date, end_date, optional_id(counterparty_id))
+        return self._page("business_report", {"cid": cid, "report": report,
+                                              "counterparty_id": optional_id(counterparty_id) or ""})
+
+    @http.route("/vouchers/business/report/csv", type="http", auth="user", methods=["GET"])
+    def activity_csv(self, company_id, start_date, end_date, counterparty_id=None, **kwargs):
+        report = self._service()._activity_report(optional_id(company_id), start_date,
+                                                  end_date, optional_id(counterparty_id))
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["basis", "start_date", "end_date", "counterparty", "direction",
+                         "currency", "state", "count", "requested_amount"])
+        def safe(value):
+            return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")) else value
+        for row in report["rows"]:
+            writer.writerow([report["basis"], start_date, end_date, safe(row["counterparty"]),
+                row["direction"], safe(row["currency"]), row["state"], row["count"],
+                format(row["requested_amount"], ".6f")])
+        return request.make_response(output.getvalue().encode("utf-8-sig"), headers=[
+            ("Content-Type", "text/csv; charset=utf-8"),
+            ("Content-Disposition", 'attachment; filename="business-voucher-activity.csv"'),
             ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
         ])
