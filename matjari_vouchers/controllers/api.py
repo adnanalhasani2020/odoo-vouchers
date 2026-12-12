@@ -31,3 +31,7 @@ class VoucherRequests(http.Controller):
     @http.route("/vouchers/v1/link_payment", type="jsonrpc", auth="user", methods=["POST"])
     def link_payment(self, voucher_id, revision, payment_id, company_id):
         return self._service()._link_payment(voucher_id, revision, payment_id, company_id)
+
+    @http.route("/vouchers/v1/currencies", type="jsonrpc", auth="user", methods=["POST"])
+    def currencies(self, account_id, company_id=None):
+        return self._service()._currencies(account_id, company_id)
