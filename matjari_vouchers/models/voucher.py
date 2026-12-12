@@ -66,6 +66,7 @@ class Voucher(models.Model):
     payment_id = fields.Many2one("account.payment", ondelete="restrict", copy=False, index=True)
     _unique_retry = models.Constraint("UNIQUE(account_id, origin, request_key)", "Duplicate request key.")
     _unique_payment = models.Constraint("UNIQUE(payment_id)", "Payment already linked to a voucher.")
+    _accepted_requires_payment = models.Constraint("CHECK(state != 'accepted' OR payment_id IS NOT NULL)", "Approved requests require a native payment.")
 
     @api.model
     def _records(self):

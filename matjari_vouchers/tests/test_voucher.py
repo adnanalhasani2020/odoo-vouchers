@@ -39,6 +39,10 @@ class TestVoucherWorkflow(TransactionCase):
     def _submit(self):
         return self.client._submit(self.aid, "voucher-test-key-0001", **self.values)
 
+    def _confirmed_request(self):
+        row = self.service._submit(self.aid, "voucher-test-merchant-confirm", company_id=self.company.id, **self.values)
+        return self.client._decide(row["id"], 1, "accept")
+
     def test_idempotency_and_no_automatic_posting(self):
         payments = self.env["account.payment"].sudo().search_count([])
         moves = self.env["account.move"].sudo().search_count([])
@@ -48,12 +52,15 @@ class TestVoucherWorkflow(TransactionCase):
             self.client._submit(self.aid, "voucher-test-key-0001", **dict(self.values, amount="200"))
         with self.assertRaises(AccessError):
             self.client._decide(first["id"], 1, "accept")
-        accepted = self.service._decide(first["id"], 1, "accept", self.company.id)
-        self.assertEqual(accepted["state"], "accepted")
-        self.assertEqual(accepted["payment_status"], "unlinked")
+        with self.assertRaises(AccessError):
+            self.service._decide(first["id"], 1, "accept", self.company.id)
+        self.assertEqual(self.client._detail(first["id"])["state"], "pending")
+        confirmed = self._confirmed_request()
+        self.assertEqual(confirmed["state"], "confirmed")
+        self.assertEqual(confirmed["payment_status"], "unlinked")
         self.assertEqual(payments, self.env["account.payment"].sudo().search_count([]))
         self.assertEqual(moves, self.env["account.move"].sudo().search_count([]))
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(AccessError):
             self.service._decide(first["id"], 1, "accept", self.company.id)
 
     def test_counter_and_audit(self):
@@ -67,6 +74,7 @@ class TestVoucherWorkflow(TransactionCase):
             self.service._decide(row["id"], 2, "accept", self.company.id)
         accepted = self.client._decide(row["id"], 2, "accept")
         self.assertEqual(accepted["amount"], 200)
+        self.assertEqual(accepted["state"], "confirmed")
         rows = self.client._history(row["id"])["rows"]
         self.assertEqual([x["action"] for x in rows], ["accept", "counter", "submit"])
         self.assertEqual([x["snapshot"]["amount"] for x in rows], [200, 200, 100])
@@ -93,7 +101,7 @@ class TestVoucherWorkflow(TransactionCase):
         row = self._submit()
         self.accounts._act(self.aid, "suspend", self.company.id, 2)
         with self.assertRaises(AccessError):
-            self.service._decide(row["id"], 1, "accept", self.company.id)
+            self.service._approve_and_record(row["id"], 1, self.company.id, True, payment_id=1)
         self.assertEqual(self.client._decide(row["id"], 1, "withdraw")["state"], "withdrawn")
 
     def test_merchant_origin_disbursement(self):
@@ -105,11 +113,10 @@ class TestVoucherWorkflow(TransactionCase):
 
     def test_unrelated_payment_cannot_link(self):
         row = self._submit()
-        row = self.service._decide(row["id"], 1, "accept", self.company.id)
         with self.assertRaises(AccessError):
-            self.client._link_payment(row["id"], 2, 2147483647, None)
+            self.client._approve_and_record(row["id"], 1, None, True, payment_id=2147483647)
         with self.assertRaises(AccessError):
-            self.service._link_payment(row["id"], 2, 2147483647, self.company.id)
+            self.service._approve_and_record(row["id"], 1, self.company.id, True, payment_id=2147483647)
 
     def test_proof_is_scoped_and_revisioned(self):
         row = self._submit()
@@ -132,20 +139,21 @@ class TestVoucherWorkflow(TransactionCase):
         with self.assertRaises(ValidationError):
             self.client._attach_proof(row["id"], 2, data)
         with self.assertRaises(ValidationError):
-            self.service._decide(row["id"], 1, "accept", self.company.id)
-        self.assertEqual(self.service._decide(row["id"], 2, "accept", self.company.id)["state"], "accepted")
+            self.service._approve_and_record(row["id"], 1, self.company.id, True, payment_id=1)
+        with self.assertRaises(AccessError):
+            self.service._decide(row["id"], 2, "accept", self.company.id)
+        self.assertEqual(self.client._detail(row["id"])["revision"], 2)
 
     def test_cancellation_requires_other_side(self):
-        row = self._submit()
-        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self._confirmed_request()
         row = self.client._cancel_request(row["id"], 2, "Wrong transfer")
         self.assertEqual(row["cancellation_state"], "pending")
         with self.assertRaises(AccessError):
             self.client._cancel_decide(row["id"], 3, True)
         with self.assertRaises(ValidationError):
-            self.service._link_payment(row["id"], 3, 1, self.company.id)
+            self.service._approve_and_record(row["id"], 3, self.company.id, True, payment_id=1)
         with self.assertRaises(ValidationError):
-            self.service._post_payment(row["id"], 3, self.company.id, 1, True)
+            self.service._approve_and_record(row["id"], 3, self.company.id, True, method_line_id=1)
         row = self.service._cancel_decide(row["id"], 3, True, company_id=self.company.id)
         self.assertEqual(row["state"], "cancelled")
         self.assertEqual(row["cancellation_state"], "resolved")
@@ -153,19 +161,17 @@ class TestVoucherWorkflow(TransactionCase):
 
     def test_posting_disabled_and_explicit_confirmation(self):
         row = self._submit()
-        row = self.service._decide(row["id"], 1, "accept", self.company.id)
         self.company.matjari_voucher_posting_enabled = False
         with self.assertRaises(ValidationError):
-            self.service._post_payment(row["id"], 2, self.company.id, 1, False)
+            self.service._approve_and_record(row["id"], 1, self.company.id, False, method_line_id=1)
         with self.assertRaises(AccessError):
-            self.service._post_payment(row["id"], 2, self.company.id, 1, True)
+            self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=1)
         with self.assertRaises(AccessError):
-            self.client._post_payment(row["id"], 2, self.company.id, 1, True)
+            self.client._approve_and_record(row["id"], 1, None, True, method_line_id=1)
         self.assertEqual(self.client._detail(row["id"])["payment_status"], "unlinked")
 
     def test_cancellation_reject_and_retry(self):
-        row = self._submit()
-        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self._confirmed_request()
         row = self.service._cancel_request(row["id"], 2, "Mistake", self.company.id)
         with self.assertRaises(ValidationError):
             self.client._cancel_decide(row["id"], 3, False)
@@ -199,23 +205,21 @@ class TestVoucherWorkflow(TransactionCase):
         line = self._cash_method()
         self.company.matjari_voucher_posting_enabled = True
         row = self._submit()
-        row = self.service._decide(row["id"], 1, "accept", self.company.id)
-        options = self.service._posting_options(row["id"], self.company.id)
+        options = self.service._approval_options(row["id"], self.company.id)["posting"]
         self.assertIn(line.id, [x["method_line_id"] for x in options["rows"]])
-        row = self.service._post_payment(row["id"], 2, self.company.id, line.id, True)
+        row = self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=line.id)
         self.assertEqual(row["payment_status"], "linked")
         payment = self.env["account.payment"].browse(row["payment_id"])
         self.assertEqual(payment.move_id.state, "posted")
         self.assertEqual(payment.amount, 100)
         self.assertEqual(payment.partner_id, self.customer.partner_id)
         with self.assertRaises(ValidationError):
-            self.service._post_payment(row["id"], 3, self.company.id, line.id, True)
+            self.service._approve_and_record(row["id"], 3, self.company.id, True, method_line_id=line.id)
         second = self.client._submit(self.aid, "voucher-test-key-0002", **self.values)
-        second = self.service._decide(second["id"], 1, "accept", self.company.id)
-        candidates = self.service._payment_candidates(second["id"], self.company.id)
+        candidates = self.service._approval_options(second["id"], self.company.id)["candidates"]
         self.assertTrue(any(x["id"] == payment.id and x["already_linked"] for x in candidates["rows"]))
         with self.assertRaises(ValidationError):
-            self.service._post_payment(second["id"], 2, self.company.id, line.id, True)
+            self.service._approve_and_record(second["id"], 1, self.company.id, True, method_line_id=line.id)
         row = self.client._cancel_request(row["id"], 3, "Correction needed")
         row = self.service._cancel_decide(row["id"], 4, True, company_id=self.company.id)
         self.assertEqual(row["cancellation_state"], "agreed")
@@ -237,7 +241,8 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertFalse(self.client._list_requests(kind="disbursement")["rows"])
         self.assertTrue(self.service._list_requests(company_id=self.company.id)["rows"][0]["awaiting_my_review"])
         self.assertEqual(self.service.with_user(self.stranger)._counts()["total"], 0)
-        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self._confirmed_request()
+        self.assertEqual(self.service._counts(self.company.id)["awaiting_accounting"], 1)
         row = self.client._cancel_request(row["id"], 2, "Correction")
         self.assertEqual(self.service._counts(self.company.id)["awaiting_my_cancellation_decision"], 1)
         with self.assertRaises(AccessError):
@@ -247,8 +252,7 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertEqual(self.service._counts(self.company.id)["awaiting_my_cancellation_decision"], 0)
 
     def test_replacement_needs_fresh_consent(self):
-        row = self._submit()
-        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self._confirmed_request()
         row = self.client._cancel_request(row["id"], 2, "Incorrect amount")
         row = self.service._cancel_decide(row["id"], 3, True, company_id=self.company.id)
         replacement = self.client._replace_cancelled(
@@ -266,15 +270,15 @@ class TestVoucherWorkflow(TransactionCase):
                 self.company.currency_id.id, "300", self.values["payment_date"], "cash")
         with self.assertRaises(AccessError):
             self.client._decide(replacement["id"], replacement["revision"], "accept")
-        self.assertEqual(self.service._decide(replacement["id"], replacement["revision"], "accept",
-                                             self.company.id)["state"], "accepted")
+        with self.assertRaises(AccessError):
+            self.service._decide(replacement["id"], replacement["revision"], "accept", self.company.id)
+        self.assertEqual(self.client._detail(replacement["id"])["state"], "pending")
 
     def test_cash_native_reversal(self):
         line = self._cash_method()
         self.company.matjari_voucher_posting_enabled = True
         row = self._submit()
-        row = self.service._decide(row["id"], 1, "accept", self.company.id)
-        row = self.service._post_payment(row["id"], 2, self.company.id, line.id, True)
+        row = self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=line.id)
         payment = self.env["account.payment"].browse(row["payment_id"])
         row = self.client._cancel_request(row["id"], 3, "Incorrect posting")
         row = self.service._cancel_decide(row["id"], 4, True, company_id=self.company.id)
@@ -319,15 +323,16 @@ class TestVoucherWorkflow(TransactionCase):
             scoped._detail(row["id"], self.company.id)
         self.company.matjari_voucher_reviewer_ids = [Command.link(reviewer.id)]
         self.assertFalse(reviewer.with_user(reviewer).has_group("account.group_account_manager"))
-        row = scoped._decide(row["id"], 1, "accept", self.company.id)
-        self.assertEqual(row["state"], "accepted")
+        with self.assertRaises(AccessError):
+            scoped._decide(row["id"], 1, "accept", self.company.id)
+        self.assertEqual(scoped._detail(row["id"], self.company.id)["state"], "pending")
         for call in (
-            lambda: scoped._posting_options(row["id"], self.company.id),
-            lambda: scoped._post_payment(row["id"], 2, self.company.id, 1, True),
-            lambda: scoped._link_payment(row["id"], 2, 1, self.company.id),
+            lambda: scoped._approval_options(row["id"], self.company.id),
+            lambda: scoped._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=1),
+            lambda: scoped._approve_and_record(row["id"], 1, self.company.id, True, payment_id=1),
             lambda: scoped._settlement_options(row["id"], self.company.id),
-            lambda: scoped._cancel_resolve(row["id"], 2, self.company.id, "test"),
-            lambda: scoped._create_reversal(row["id"], 2, self.company.id, True, "test"),
+            lambda: scoped._cancel_resolve(row["id"], 1, self.company.id, "test"),
+            lambda: scoped._create_reversal(row["id"], 1, self.company.id, True, "test"),
         ):
             with self.assertRaises(AccessError):
                 call()
@@ -345,8 +350,8 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertFalse(self.service.with_user(self.stranger)._activity_report(day, day)["rows"])
         with self.assertRaises(ValidationError):
             self.client._activity_report("2020-01-01", day)
-        self.service._decide(row["id"], 1, "accept", self.company.id)
-        self.assertEqual(self.client._activity_report(day, day)["rows"][0]["state"], "accepted")
+        self._confirmed_request()
+        self.assertEqual({x["state"] for x in self.client._activity_report(day, day)["rows"]}, {"pending", "confirmed"})
 
     def test_native_invoice_partial_settlement(self):
         line = self._cash_method()
@@ -371,8 +376,7 @@ class TestVoucherWorkflow(TransactionCase):
         })
         invoice.action_post()
         row = self._submit()
-        row = self.service._decide(row["id"], 1, "accept", self.company.id)
-        row = self.service._post_payment(row["id"], 2, self.company.id, line.id, True)
+        row = self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=line.id)
         options = self.service._settlement_options(row["id"], self.company.id)
         self.assertEqual(options["available"], 100)
         self.assertIn(invoice.id, [i["invoice_id"] for i in options["rows"]])
@@ -436,3 +440,16 @@ class TestVoucherWorkflow(TransactionCase):
         result = self.service._approve_and_record(row["id"], 1, self.company.id, True, payment_id=payment.id)
         self.assertEqual(result["payment_id"], payment.id)
         self.assertEqual(self.env["account.payment"].search_count([]), count)
+
+    def test_merchant_proposal_confirmation_then_native_record(self):
+        line = self._cash_method()
+        self.company.matjari_voucher_posting_enabled = True
+        row = self.service._submit(self.aid, "voucher-merchant-pending", company_id=self.company.id, **self.values)
+        with self.assertRaises(ValidationError):
+            self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=line.id)
+        row = self.client._decide(row["id"], 1, "accept")
+        self.assertEqual(row["state"], "confirmed")
+        self.assertFalse(row["payment_id"])
+        row = self.service._approve_and_record(row["id"], 2, self.company.id, True, method_line_id=line.id)
+        self.assertEqual(row["state"], "accepted")
+        self.assertEqual(row["payment_status"], "linked")
