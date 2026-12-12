@@ -10,6 +10,8 @@ Optional generic alerts use the merchant account notification opt-in and Odoo ma
 
 Proof images are private, limited JPEG/PNG attachments with revision history and an authorized API. No public attachment token or payment verification claim.
 
-Bilateral cancellation requires the other party's agreement. Unlinked requests can be closed without a financial effect. Linked requests require native Odoo cancellation and verification before the voucher is marked cancelled. No automatic reversal. See docs/posting.md.
+Bilateral cancellation requires the other party's agreement. Unlinked requests can be closed without a financial effect. Linked requests require native Odoo cancellation and verification before the voucher is marked cancelled. No reversal on consent alone. See docs/posting.md.
 
 Native posting is off by default; the Settings administrator can enable it per company only after tests. Use checks/run_odoo_tests.sh with trusted Odoo, identity and merchant checkouts and a fresh test database. See docs/posting.md.
+
+Validated native reversal linking, restricted cash-only native reversal and linked replacement requests: docs/correction.md. Authenticated mobile-friendly web inbox and PDF request record: /vouchers. No direct model ACLs or public proof URLs. The UI is a first-pass web interface, not a complete accounting workspace. Native runtime and PDF rendering still require tests.
