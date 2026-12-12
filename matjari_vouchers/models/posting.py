@@ -1,3 +1,5 @@
+import math
+
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from odoo.addons.matjari_merchant_accounts.models.merchant import record_id
@@ -11,6 +13,10 @@ class Company(models.Model):
         string="Voucher reviewers", groups="base.group_system",
         help="Existing appointed merchant managers allowed to review vouchers, without accounting authority.")
 
+    matjari_voucher_foreign_currency_enabled = fields.Boolean(
+        string="Enable foreign-currency vouchers", default=False, groups="base.group_system",
+        help="Pilot: native foreign-currency payments and same-currency invoice reconciliation.")
+    
     matjari_voucher_posting_enabled = fields.Boolean(
         string="Enable voucher payment posting",
         default=False, groups="base.group_system",
@@ -31,7 +37,22 @@ class VoucherPosting(models.Model):
         # No sudo for creating or posting accounting records.
         return self.with_context({}, allowed_company_ids=[voucher.company_id.id]).with_company(voucher.company_id).env
 
+    @api.model
+    def _check_foreign_currency(self, voucher, require_rate=False):
+        company, currency = voucher.company_id, voucher.currency_id
+        if currency == company.currency_id:
+            return
+        if not company.matjari_voucher_foreign_currency_enabled or not currency.active:
+            raise ValidationError(_("Foreign-currency voucher operations are disabled."))
+        if require_rate:
+            # Odoo may fall back to a future rate or 1.0 when no historic
+            # rate exists. Do not create a financial entry on that fallback.
+            rate, rate_date = currency._get_rates(company, voucher.payment_date)[currency.id]
+            if not rate_date or rate_date > voucher.payment_date or not math.isfinite(rate) or rate <= 0:
+                raise ValidationError(_("Configure a valid native historical exchange rate before posting."))
+
     def _eligible_lines(self, voucher):
+        self._check_foreign_currency(voucher)
         env = self._native_env(voucher)
         journal_types = {"cash": ["cash"], "bank": ["bank"], "other": ["cash", "bank"]}
         direction = "inbound" if voucher.kind == "receipt" else "outbound"
@@ -88,6 +109,7 @@ class VoucherPosting(models.Model):
         self._require_finance()
         if not voucher.company_id.matjari_voucher_posting_enabled:
             raise AccessError(_("Voucher payment posting is disabled for this company."))
+        self._check_foreign_currency(voucher, require_rate=True)
         method_line_id = record_id(method_line_id)
         line = self._eligible_lines(voucher).filtered(lambda l: l.id == method_line_id)
         if not line:
@@ -143,6 +165,7 @@ class VoucherPosting(models.Model):
             raise ValidationError(_("A customer proposal or confirmed request awaiting accounting is required."))
         self._require_active(voucher.account_id)
         self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
+        self._check_foreign_currency(voucher)
         return voucher
 
     @api.model

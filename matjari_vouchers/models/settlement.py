@@ -24,6 +24,7 @@ class VoucherSettlement(models.Model):
     @api.model
     def _native_settlement_line(self, voucher, lock=False):
         self._require_finance()
+        self._check_foreign_currency(voucher)
         env = self._native_env(voucher)
         payment = env["account.payment"].search([
             ("id", "=", voucher.payment_id.id), ("company_id", "=", voucher.company_id.id)], limit=1)
@@ -41,9 +42,9 @@ class VoucherSettlement(models.Model):
         lines = payment.move_id.line_ids.filtered(lambda l: l.account_id.account_type == account_type)
         if (len(lines) != 1 or lines.partner_id.id != voucher.partner_snapshot_id.id
                 or lines.currency_id.id != voucher.currency_id.id
-                or voucher.currency_id != voucher.company_id.currency_id
-                or lines.balance * self._invoice_sign(voucher) >= 0 or not lines.account_id.reconcile):
-            raise ValidationError(_("Use native accounting for complex or foreign-currency reconciliation."))
+                or lines.balance * self._invoice_sign(voucher) >= 0
+                or lines.amount_currency * self._invoice_sign(voucher) >= 0 or not lines.account_id.reconcile):
+            raise ValidationError(_("Use native accounting for complex reconciliation."))
         return lines
 
     @api.model
@@ -69,7 +70,8 @@ class VoucherSettlement(models.Model):
         if (len(lines) != 1 or lines.account_id != payment_line.account_id
                 or lines.partner_id.id != voucher.partner_snapshot_id.id
                 or lines.currency_id != payment_line.currency_id
-                or lines.amount_residual * self._invoice_sign(voucher) <= 0 or lines.balance * self._invoice_sign(voucher) <= 0
+                or lines.amount_residual_currency * self._invoice_sign(voucher) <= 0 or lines.balance * self._invoice_sign(voucher) <= 0
+                or lines.amount_currency * self._invoice_sign(voucher) <= 0
                 or any(t.tax_exigibility == "on_payment" for t in invoice.line_ids.tax_ids)
                 or any(t.tax_exigibility == "on_payment" for t in invoice.line_ids.tax_line_id)):
             return payment_line.browse()
@@ -83,7 +85,7 @@ class VoucherSettlement(models.Model):
     @api.model
     def _native_settlement_options(self, voucher, line, before_id=None):
         sign = self._invoice_sign(voucher)
-        available = max(0, -sign * line.amount_residual)
+        available = max(0, -sign * line.amount_residual_currency)
         domain = self._invoice_domain(voucher, line)
         if before_id is not None:
             domain.append(("id", "<", record_id(before_id)))
@@ -93,11 +95,11 @@ class VoucherSettlement(models.Model):
             target = self._eligible_invoice_line(voucher, line, invoice)
             if target and available > 0:
                 rows.append({"invoice_id": invoice.id, "name": invoice.name,
-                             "residual": sign * target.amount_residual,
-                             "suggested_amount": min(available, sign * target.amount_residual),
-                             "suggested_amount_text": format(voucher.currency_id.round(min(available, sign * target.amount_residual)), ".6f").rstrip("0").rstrip(".")})
+                             "residual": sign * target.amount_residual_currency,
+                             "suggested_amount": min(available, sign * target.amount_residual_currency),
+                             "suggested_amount_text": format(voucher.currency_id.round(min(available, sign * target.amount_residual_currency)), ".6f").rstrip("0").rstrip(".")})
         return {"revision": voucher.revision, "available": available,
-                "currency_id": voucher.currency_id.id, "rows": rows,
+                "currency_id": voucher.currency_id.id, "currency": voucher.currency_id.name, "rows": rows,
                 "next_before_id": invoices[49].id if len(invoices) > 50 else None}
 
     @api.model
@@ -132,20 +134,43 @@ class VoucherSettlement(models.Model):
         (line | target).invalidate_recordset()
         invoice.invalidate_recordset()
         if (invoice.state != "posted" or target != self._eligible_invoice_line(voucher, line, invoice)
-                or line.amount_residual * sign >= 0 or target.amount_residual * sign <= 0):
+                or line.amount_residual_currency * sign >= 0 or target.amount_residual_currency * sign <= 0):
             raise ValidationError(_("Residuals changed. Refresh."))
-        expected = min(-sign * line.amount_residual, sign * target.amount_residual)
+        expected = min(-sign * line.amount_residual_currency, sign * target.amount_residual_currency)
         if (expected_amount is None or voucher.currency_id.compare_amounts(
                 float(positive_amount(expected_amount, voucher.currency_id.rounding)), expected) != 0):
             raise ValidationError(_("Allocation amount changed. Refresh and confirm again."))
-        prior = line.matched_debit_ids | line.matched_credit_ids
+        currency = voucher.currency_id
+        payment_before, invoice_before = line.amount_residual_currency, target.amount_residual_currency
+        prior = (line | target).matched_debit_ids | (line | target).matched_credit_ids
         (line | target).reconcile()
-        line.invalidate_recordset()
-        new = (line.matched_debit_ids | line.matched_credit_ids) - prior
+        (line | target).invalidate_recordset()
+        new = ((line | target).matched_debit_ids | (line | target).matched_credit_ids) - prior
         debit, credit = (target, line) if sign == 1 else (line, target)
-        if (not new or any(p.debit_move_id != debit or p.credit_move_id != credit for p in new)
-                or voucher.currency_id.compare_amounts(sum(new.mapped("amount")), expected) != 0):
-            raise ValidationError(_("Native reconciliation did not match the expected amount."))
+        direct = new.filtered(lambda p: p.debit_move_id == debit and p.credit_move_id == credit)
+        if (not direct
+                or currency.compare_amounts(sum(direct.mapped("debit_amount_currency")), expected)
+                or currency.compare_amounts(sum(direct.mapped("credit_amount_currency")), expected)
+                or currency.compare_amounts(abs(payment_before) - abs(line.amount_residual_currency), expected)
+                or currency.compare_amounts(abs(invoice_before) - abs(target.amount_residual_currency), expected)):
+            raise ValidationError(_("Native reconciliation did not match the expected currency amount."))
+        # Native Odoo may create a posted exchange-difference move and link
+        # zero-foreign-amount partials to the original journal items.
+        # Permit only that documented lineage, never unrelated allocations.
+        extra = new - direct
+        exchange = direct.exchange_move_id
+        company = line.company_id
+        if extra and (currency == company.currency_id or not exchange):
+            raise ValidationError(_("Unexpected additional reconciliation."))
+        for part in extra:
+            own = (part.debit_move_id | part.credit_move_id) & (line | target)
+            other = (part.debit_move_id | part.credit_move_id) - own
+            if (len(own) != 1 or len(other) != 1 or other.move_id not in exchange
+                    or other.move_id.state != "posted" or other.company_id != company
+                    or other.account_id != own.account_id
+                    or not currency.is_zero(part.debit_amount_currency if own == part.debit_move_id
+                                            else part.credit_amount_currency)):
+                raise ValidationError(_("Unexpected exchange-difference reconciliation."))
         return invoice, expected
 
     @api.model
@@ -187,18 +212,18 @@ class VoucherSettlement(models.Model):
                 raise ValidationError(_("Invoice eligibility changed. Refresh."))
         currency = voucher.currency_id
         sign = self._invoice_sign(voucher)
-        remaining = currency.round(max(0, -sign * line.amount_residual))
+        remaining = currency.round(max(0, -sign * line.amount_residual_currency))
         initial = remaining
         rows = []
         for iid, target in zip(ids, targets):
-            residual = currency.round(sign * target.amount_residual)
+            residual = currency.round(sign * target.amount_residual_currency)
             amount = currency.round(min(remaining, residual))
             if amount <= 0:
                 raise ValidationError(_("Insufficient remaining payment for all selected invoices."))
             rows.append({"invoice_id": iid, "name": by_id[iid].name, "residual": residual,
                          "amount": amount, "amount_text": format(amount, ".6f").rstrip("0").rstrip(".")})
             remaining = currency.round(remaining - amount)
-        return {"revision": voucher.revision, "currency_id": currency.id, "rows": rows,
+        return {"revision": voucher.revision, "currency_id": currency.id, "currency": currency.name, "rows": rows,
                 "available": initial, "allocated": currency.round(initial - remaining), "remaining": remaining}
 
     @api.model
