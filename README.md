@@ -31,3 +31,5 @@ Business vouchers now support counterproposals, bilateral cancellation resolutio
 Business voucher web inbox: /vouchers/business. Supports private image evidence using the common validator, opt-in generic Odoo notifications, native receipt report, activity report and Excel-compatible CSV. See docs/business.md; actual HTTP and mail delivery remain untested.
 
 Ordered batch settlement for up to twenty own invoices or bills, with shared preview/confirmation UI and atomic rollback, reuses native Odoo reconciliation. See docs/settlement.md.
+
+Runtime readiness: see docs/runtime.md. The local test runner checks Odoo 20 dependency interfaces and rejects nonempty databases; core/full source-only preflight is available. Approval and replacement retries return the existing result for an exact previously successful request instead of duplicating payments. Actual Odoo/PostgreSQL validation is still pending.
