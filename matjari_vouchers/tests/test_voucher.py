@@ -173,3 +173,57 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertEqual(row["cancellation_state"], "rejected")
         row = self.client._cancel_request(row["id"], 4, "New information")
         self.assertEqual(row["cancellation_state"], "pending")
+
+    def _cash_method(self):
+        accounts = self.env["account.account"].with_company(self.company)
+        receivable = accounts.create({
+            "name": "Voucher test receivable", "code": "VTESTREC",
+            "account_type": "asset_receivable", "reconcile": True,
+            "company_ids": [Command.set([self.company.id])],
+        })
+        cash = accounts.create({
+            "name": "Voucher test cash", "code": "VTESTCASH", "account_type": "asset_cash",
+            "company_ids": [Command.set([self.company.id])],
+        })
+        self.customer.partner_id.with_company(self.company).property_account_receivable_id = receivable
+        journal = self.env["account.journal"].create({
+            "name": "Voucher test cash journal", "code": "VTC", "type": "cash",
+            "company_id": self.company.id, "default_account_id": cash.id,
+        })
+        line = journal.inbound_payment_method_line_ids.filtered(lambda l: l.code == "manual")
+        self.assertEqual(len(line), 1)
+        line.payment_account_id = cash
+        return line
+
+    def test_native_post_and_cancel_resolution(self):
+        line = self._cash_method()
+        self.company.matjari_voucher_posting_enabled = True
+        row = self._submit()
+        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        options = self.service._posting_options(row["id"], self.company.id)
+        self.assertIn(line.id, [x["method_line_id"] for x in options["rows"]])
+        row = self.service._post_payment(row["id"], 2, self.company.id, line.id, True)
+        self.assertEqual(row["payment_status"], "linked")
+        payment = self.env["account.payment"].browse(row["payment_id"])
+        self.assertEqual(payment.move_id.state, "posted")
+        self.assertEqual(payment.amount, 100)
+        self.assertEqual(payment.partner_id, self.customer.partner_id)
+        with self.assertRaises(ValidationError):
+            self.service._post_payment(row["id"], 3, self.company.id, line.id, True)
+        second = self.client._submit(self.aid, "voucher-test-key-0002", **self.values)
+        second = self.service._decide(second["id"], 1, "accept", self.company.id)
+        candidates = self.service._payment_candidates(second["id"], self.company.id)
+        self.assertTrue(any(x["id"] == payment.id and x["already_linked"] for x in candidates["rows"]))
+        with self.assertRaises(ValidationError):
+            self.service._post_payment(second["id"], 2, self.company.id, line.id, True)
+        row = self.client._cancel_request(row["id"], 3, "Correction needed")
+        row = self.service._cancel_decide(row["id"], 4, True, company_id=self.company.id)
+        self.assertEqual(row["cancellation_state"], "agreed")
+        self.assertEqual(payment.move_id.state, "posted")
+        with self.assertRaises(ValidationError):
+            self.service._cancel_resolve(row["id"], 5, self.company.id, "Not yet canceled")
+        payment.action_cancel()
+        row = self.service._cancel_resolve(row["id"], 5, self.company.id, "Native cancellation checked")
+        self.assertEqual(row["state"], "cancelled")
+        self.assertEqual(row["payment_status"], "cancelled")
+        self.assertEqual(row["payment_id"], payment.id)
