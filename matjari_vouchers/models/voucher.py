@@ -40,6 +40,27 @@ def positive_amount(value, rounding):
     return format(amount.normalize(), "f")
 
 
+def validate_proof_image(data):
+    if not isinstance(data, str) or not data or len(data) > 2796204:
+        raise ValidationError(_("Image proof must be at most 2 MiB."))
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (ValueError, binascii.Error):
+        raise ValidationError(_("Invalid image encoding."))
+    if not raw or len(raw) > 2 * 1024 * 1024:
+        raise ValidationError(_("Image proof must be at most 2 MiB."))
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            if (im.format not in ("JPEG", "PNG") or im.width * im.height > 12000000
+                    or getattr(im, "is_animated", False)):
+                raise ValidationError(_("Use a single JPEG or PNG image up to 12 megapixels."))
+            mime = "image/jpeg" if im.format == "JPEG" else "image/png"
+            im.verify()
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError):
+        raise ValidationError(_("Invalid or unsupported image."))
+    return raw, mime, hashlib.sha256(raw).hexdigest()
+
+
 class Voucher(models.Model):
     _name = "matjari.voucher.request"
     _description = "Voucher request (not an accounting entry)"
@@ -370,25 +391,8 @@ class Voucher(models.Model):
             raise AccessError(_("Only the proposing side may add proof before review."))
         self._require_active(voucher.account_id)
         self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
-        if not isinstance(data, str) or not data or len(data) > 2796204:
-            raise ValidationError(_("Image proof must be at most 2 MiB."))
-        try:
-            raw = base64.b64decode(data, validate=True)
-        except (ValueError, binascii.Error):
-            raise ValidationError(_("Invalid image encoding."))
-        if not raw or len(raw) > 2 * 1024 * 1024:
-            raise ValidationError(_("Image proof must be at most 2 MiB."))
-        try:
-            with Image.open(io.BytesIO(raw)) as im:
-                if (im.format not in ("JPEG", "PNG") or im.width * im.height > 12000000
-                        or getattr(im, "is_animated", False)):
-                    raise ValidationError(_("Use a single JPEG or PNG image up to 12 megapixels."))
-                mime = "image/jpeg" if im.format == "JPEG" else "image/png"
-                im.verify()
-        except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError):
-            raise ValidationError(_("Invalid or unsupported image."))
+        raw, mime, digest = validate_proof_image(data)
         proofs = self.env["matjari.voucher.proof"].sudo().with_context({})
-        digest = hashlib.sha256(raw).hexdigest()
         domain = [("voucher_id", "=", voucher.id)]
         if proofs.search_count(domain + [("sha256", "=", digest)]):
             raise ValidationError(_("This proof was already attached."))

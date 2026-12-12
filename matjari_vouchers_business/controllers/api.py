@@ -74,3 +74,15 @@ class BusinessVoucherAPI(http.Controller):
     @http.route("/vouchers/v1/business/settlement/history", type="jsonrpc", auth="user", methods=["POST"])
     def settlement_history(self, company_id, request_id):
         return self._service()._settlement_history(company_id, request_id)
+
+    @http.route("/vouchers/v1/business/proof/add", type="jsonrpc", auth="user", methods=["POST"])
+    def proof_add(self, company_id, request_id, revision, data):
+        return self._service()._attach_proof(company_id, request_id, revision, data)
+
+    @http.route("/vouchers/v1/business/proof/list", type="jsonrpc", auth="user", methods=["POST"])
+    def proof_list(self, company_id, request_id):
+        return self._service()._proofs(company_id, request_id)
+
+    @http.route("/vouchers/v1/business/proof/content", type="jsonrpc", auth="user", methods=["POST"])
+    def proof_content(self, company_id, request_id, proof_id):
+        return self._service()._proof_content(company_id, request_id, proof_id)
