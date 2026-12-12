@@ -41,6 +41,7 @@
     <template id="voucher_inbox">
         <t t-call="matjari_vouchers.voucher_layout">
             <h1>Voucher inbox</h1>
+            <p><a t-attf-href="/vouchers/report?company_id=#{cid}">Activity report</a></p>
             <p><a t-attf-href="/vouchers/new?company_id=#{cid}">Create voucher request</a></p>
             <div class="card">
                 <div>Total: <strong t-out="counts['total']"/></div>
@@ -88,6 +89,7 @@
         <t t-call="matjari_vouchers.voucher_layout">
             <a t-attf-href="/vouchers/inbox?company_id=#{cid}">Back to inbox</a>
             <h1>Voucher <t t-out="row['id']"/></h1>
+            <p t-if="finance"><a t-attf-href="/vouchers/view/#{row['id']}/finance?company_id=#{cid}">Accounting workspace</a></p>
             <div class="card">
                 <div class="amount"><t t-out="row['amount']"/> <t t-out="row['currency']"/></div>
                 <dl>
@@ -133,10 +135,22 @@
             </div>
             <div class="card">
                 <h2>Proof images</h2>
+                <form t-if="row['state'] == 'pending' and row['proposer_side'] == side and len(proofs) &lt; 3" method="post" enctype="multipart/form-data" t-attf-action="/vouchers/view/#{row['id']}/proof/add">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="company_id" t-att-value="cid"/>
+                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
+                    <input type="file" name="proof" accept="image/jpeg,image/png" required="required"/>
+                    <button>Upload proof</button>
+                </form>
                 <p t-foreach="proofs" t-as="proof"><a t-attf-href="/vouchers/view/#{row['id']}/proof/#{proof['id']}?company_id=#{cid}">Download proof</a> · <t t-out="proof['mime']"/> · <t t-out="proof['size']"/> bytes · revision <t t-out="proof['revision']"/></p>
                 <p t-if="not proofs">No proof images.</p>
             </div>
             <div class="card">
+                <h2>Current invoice allocations</h2>
+                <p t-foreach="allocations['rows']" t-as="allocation"><t t-out="allocation['name']"/> · <t t-out="allocation['amount']"/> <t t-out="row['currency']"/></p>
+                <p t-if="allocations.get('available') is not None">Unallocated: <t t-out="allocations['available']"/> <t t-out="row['currency']"/></p>
+                <p class="meta" t-if="allocations.get('other_matches_hidden')">Other accounting matches are not shown.</p>
+                <p t-if="not allocations['rows']">No displayed invoice allocations.</p>
                 <h2>Recent history</h2>
                 <p t-foreach="history" t-as="event">
                     <strong t-out="event['action']"/> · <t t-out="event['side']"/> · <t t-out="event['date']"/>
@@ -197,6 +211,84 @@
                     <button>Send correction</button>
                 </form>
             </div>
+        </t>
+    </template>
+    <template id="voucher_activity_report">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <h1>Voucher activity report</h1>
+            <a t-attf-href="/vouchers/inbox?company_id=#{cid}">Back to inbox</a>
+            <form action="/vouchers/report" method="get" class="fields">
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <label>From <input type="date" name="start_date" t-att-value="report['start_date']" required="required"/></label>
+                <label>To <input type="date" name="end_date" t-att-value="report['end_date']" required="required"/></label>
+                <button>Apply</button>
+            </form>
+            <p class="meta">Request amounts by payment date and current state, not accounting balances or cash flows.</p>
+            <div class="card" t-foreach="report['rows']" t-as="item">
+                <strong><t t-out="item['requested_amount']"/> <t t-out="item['currency']"/></strong>
+                <p><t t-out="item['kind']"/> · <t t-out="item['state']"/> · <t t-out="item['count']"/> requests</p>
+            </div>
+            <p t-if="not report['rows']">No requests in this period.</p>
+        </t>
+    </template>
+    <template id="voucher_finance">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <a t-attf-href="/vouchers/view/#{row['id']}?company_id=#{cid}">Back to voucher</a>
+            <h1>Accounting workspace</h1>
+            <div class="card">
+                <strong>Voucher <t t-out="row['id']"/> · <t t-out="row['amount']"/> <t t-out="row['currency']"/></strong>
+                <p><t t-out="row['state']"/> / <t t-out="row['payment_status']"/></p>
+                <p class="meta">Record independently verified payments only. This does not transmit money.</p>
+            </div>
+            <div class="card" t-if="candidates is not None">
+                <h2>Possible existing payments</h2>
+                <p t-if="candidates['truncated']">More payments exist. Use native Odoo to review.</p>
+                <p t-if="not candidates['rows']">No candidates found in this search.</p>
+                <form t-foreach="candidates['rows']" t-as="candidate" method="post">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="company_id" t-att-value="cid"/>
+                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
+                    <input type="hidden" name="target_id" t-att-value="candidate['id']"/>
+                    <p><t t-out="candidate['name']"/> · <t t-out="candidate['state']"/>
+                        <span t-if="candidate['already_linked']"> · already linked</span>
+                    </p>
+                    <t t-if="candidate['matches'] and not candidate['already_linked']">
+                        <label><input type="checkbox" name="confirmed" value="yes" required="required"/> I verified the payment.</label>
+                        <button name="operation" value="link">Link payment</button>
+                    </t>
+                </form>
+            </div>
+            <div class="card" t-if="options is not None">
+                <h2>Record payment</h2>
+                <p t-if="not options['posting_enabled']">Posting is disabled for this company.</p>
+                <p t-if="not options['rows']">No eligible payment methods.</p>
+                <form t-if="options['posting_enabled'] and options['rows'] and not candidates['rows'] and not candidates['truncated']" method="post">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="company_id" t-att-value="cid"/>
+                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
+                    <select name="target_id" required="required">
+                        <option t-foreach="options['rows']" t-as="option" t-att-value="option['method_line_id']"><t t-out="option['journal']"/> / <t t-out="option['method']"/></option>
+                    </select>
+                    <p><label><input type="checkbox" name="confirmed" value="yes" required="required"/> I verified the actual payment.</label></p>
+                    <button name="operation" value="post">Record and post</button>
+                </form>
+            </div>
+            <div class="card" t-if="settlement is not None">
+                <h2>Apply to invoice</h2>
+                <p>Available: <t t-out="settlement['available']"/> <t t-out="row['currency']"/></p>
+                <form t-foreach="settlement['rows']" t-as="invoice" method="post">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="company_id" t-att-value="cid"/>
+                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
+                    <input type="hidden" name="target_id" t-att-value="invoice['invoice_id']"/>
+                    <p><t t-out="invoice['name']"/> · allocate <t t-out="invoice['suggested_amount']"/></p>
+                    <label><input type="checkbox" name="confirmed" value="yes" required="required"/> Confirm reconciliation</label>
+                    <button name="operation" value="settle">Apply</button>
+                </form>
+                <a t-if="settlement['next_before_id']" t-attf-href="/vouchers/view/#{row['id']}/finance?company_id=#{cid}&amp;before_id=#{settlement['next_before_id']}">Older invoices</a>
+                <p t-if="not settlement['rows']">No eligible invoice on this page.</p>
+            </div>
+            <p class="meta">Complex reconciliation, reversal and cancellation use native accounting or the authorized API.</p>
         </t>
     </template>
 </odoo>
