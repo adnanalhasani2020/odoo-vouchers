@@ -35,3 +35,15 @@ class VoucherRequests(http.Controller):
     @http.route("/vouchers/v1/currencies", type="jsonrpc", auth="user", methods=["POST"])
     def currencies(self, account_id, company_id=None):
         return self._service()._currencies(account_id, company_id)
+
+    @http.route("/vouchers/v1/proof/add", type="jsonrpc", auth="user", methods=["POST"])
+    def proof_add(self, voucher_id, revision, data, company_id=None):
+        return self._service()._attach_proof(voucher_id, revision, data, company_id)
+
+    @http.route("/vouchers/v1/proof/list", type="jsonrpc", auth="user", methods=["POST"])
+    def proof_list(self, voucher_id, company_id=None):
+        return self._service()._proofs(voucher_id, company_id)
+
+    @http.route("/vouchers/v1/proof/content", type="jsonrpc", auth="user", methods=["POST"])
+    def proof_content(self, voucher_id, proof_id, company_id=None):
+        return self._service()._proof_content(voucher_id, proof_id, company_id)
