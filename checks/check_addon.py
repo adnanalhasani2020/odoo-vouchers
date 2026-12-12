@@ -76,6 +76,12 @@ class BusinessContractTests(unittest.TestCase):
         self.assertNotIn('["account.payment"].create(', model)
         self.assertNotIn("action_post(", model)
         self.assertNotIn('"other_payment_id"', model)
+        correction = (addon / "models/correction.py").read_text()
+        self.assertIn("._matches_native_reversal(", correction)
+        self.assertNotIn("action_cancel(", correction)
+        settlement = (addon / "models/settlement.py").read_text()
+        self.assertIn("._native_settle(", settlement)
+        self.assertNotIn(".reconcile(", settlement)
 
 
 class AmountTests(unittest.TestCase):

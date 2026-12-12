@@ -125,3 +125,102 @@ class TestBusinessVouchers(TransactionCase):
             self.actor(self.b)._approve_and_record(self.b.id, second["id"], 1, True, payment_id=incoming.id)
         with self.assertRaises(ValidationError):
             self.actor(self.b)._approve_and_record(self.b.id, second["id"], 1, True, method_line_id=inc.id)
+
+    def _record_both(self):
+        out = self.cash_method(self.a, self.b, False)
+        inc = self.cash_method(self.b, self.a, True)
+        row = self.submit()
+        first = self.actor(self.b)._approve_and_record(self.b.id, row["id"], 1, True, method_line_id=inc.id)
+        final = self.actor(self.a)._approve_and_record(self.a.id, row["id"], 2, True, method_line_id=out.id)
+        return final, self.env["account.payment"].sudo().browse(final["own_payment_id"]), self.env["account.payment"].sudo().browse(first["own_payment_id"])
+
+    def test_counter_changes_reviewing_company(self):
+        row = self.submit()
+        rid = row["id"]
+        row = self.actor(self.b)._counter(self.b.id, rid, 1, "80", row["payment_date"], "cash", reason="Corrected amount")
+        self.assertEqual(row["proposer_id"], self.b.id)
+        self.assertEqual(row["amount"], 80)
+        self.assertEqual(row["revision"], 2)
+        self.assertEqual(self.actor(self.a)._history(self.a.id, rid)["rows"][1]["snapshot"]["amount"], 100)
+        with self.assertRaises(AccessError):
+            self.actor(self.b)._counter(self.b.id, rid, 2, "70", row["payment_date"], "cash", reason="Again")
+        with self.assertRaises(ValidationError):
+            self.actor(self.b)._approve_and_record(self.b.id, rid, 2, True, method_line_id=1)
+        out = self.cash_method(self.a, self.b, False)
+        inc = self.cash_method(self.b, self.a, True)
+        row = self.actor(self.a)._approve_and_record(self.a.id, rid, 2, True, method_line_id=out.id)
+        self.assertEqual(row["state"], "recipient_recorded")
+        row = self.actor(self.b)._approve_and_record(self.b.id, rid, 3, True, method_line_id=inc.id)
+        self.assertEqual(row["state"], "accepted")
+
+    def test_bilateral_native_cancel(self):
+        row, outgoing, incoming = self._record_both()
+        rid = row["id"]
+        row = self.actor(self.a)._cancel_request(self.a.id, rid, 3, "Wrong amount")
+        with self.assertRaises(AccessError):
+            self.actor(self.a)._cancel_decide(self.a.id, rid, 4, True)
+        row = self.actor(self.b)._cancel_decide(self.b.id, rid, 4, True)
+        self.assertEqual(row["cancellation_state"], "agreed")
+        self.assertEqual(incoming.move_id.state, "posted")
+        with self.assertRaises(ValidationError):
+            self.actor(self.b)._cancel_resolve(self.b.id, rid, 5, "Not yet cancelled")
+        with self.assertRaises(ValidationError):
+            self.actor(self.a)._settlement_options(self.a.id, rid)
+        incoming.with_company(self.b).action_cancel()
+        row = self.actor(self.b)._cancel_resolve(self.b.id, rid, 5, "Native cancellation")
+        self.assertEqual(row["own_resolution"], "cancelled")
+        self.assertEqual(row["cancellation_state"], "agreed")
+        self.assertEqual(outgoing.move_id.state, "posted")
+        outgoing.with_company(self.a).action_cancel()
+        row = self.actor(self.a)._cancel_resolve(self.a.id, rid, 6, "Native cancellation")
+        self.assertEqual(row["state"], "cancelled")
+        self.assertEqual(row["accounting_status"], "cancelled")
+        self.assertEqual(row["own_payment_id"], outgoing.id)
+
+    def _invoice(self, company, other, inbound):
+        env = self.env["account.move"].with_context({}, allowed_company_ids=[company.id]).with_company(company).env
+        account = env["account.account"].create({
+            "name": "Business voucher invoice", "code": "BVREV" if inbound else "BVEXP",
+            "account_type": "income" if inbound else "expense",
+            "company_ids": [Command.set([company.id])],
+        })
+        journal = env["account.journal"].create({
+            "name": "Business voucher invoices", "code": "BVI", "type": "sale" if inbound else "purchase",
+            "company_id": company.id, "default_account_id": account.id,
+        })
+        invoice = env["account.move"].create({
+            "move_type": "out_invoice" if inbound else "in_invoice",
+            "partner_id": other.partner_id.id, "company_id": company.id,
+            "journal_id": journal.id, "invoice_date": fields.Date.today(),
+            "currency_id": company.currency_id.id,
+            "invoice_line_ids": [Command.create({"name": "Test", "quantity": 1,
+                "price_unit": 150, "account_id": account.id, "tax_ids": [Command.clear()]})],
+        })
+        invoice.action_post()
+        return invoice
+
+    def test_native_invoice_and_bill_settlement(self):
+        row, outgoing, incoming = self._record_both()
+        rid = row["id"]
+        bill = self._invoice(self.a, self.b, False)
+        invoice = self._invoice(self.b, self.a, True)
+        opts = self.actor(self.a)._settlement_options(self.a.id, rid)
+        self.assertEqual(opts["available"], 100)
+        self.assertIn(bill.id, [r["invoice_id"] for r in opts["rows"]])
+        with self.assertRaises(AccessError):
+            self.actor(self.a)._settle_invoice(self.a.id, rid, 3, invoice.id, True, "100")
+        with self.assertRaises(ValidationError):
+            self.actor(self.a)._settle_invoice(self.a.id, rid, 3, bill.id, True, "99")
+        result = self.actor(self.a)._settle_invoice(self.a.id, rid, 3, bill.id, True, "100")
+        self.assertEqual(result["allocated"], 100)
+        self.assertEqual(bill.amount_residual, 50)
+        self.assertEqual(invoice.amount_residual, 150)
+        result = self.actor(self.b)._settle_invoice(self.b.id, rid, 4, invoice.id, True, "100")
+        self.assertEqual(result["allocated"], 100)
+        self.assertEqual(invoice.amount_residual, 50)
+        own = self.actor(self.a)._settlement_history(self.a.id, rid)
+        self.assertEqual([r["invoice_id"] for r in own["rows"]], [bill.id])
+        self.assertEqual(own["available"], 0)
+        own = self.actor(self.b)._settlement_history(self.b.id, rid)
+        self.assertEqual([r["invoice_id"] for r in own["rows"]], [invoice.id])
+        self.assertEqual(own["available"], 0)

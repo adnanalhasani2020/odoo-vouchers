@@ -25,3 +25,5 @@ Version 20.0.1.3.0 removes previous separate posting/link routes and consent-onl
 Optional family-sale integration: install matjari_vouchers_family to read owner-authorized native invoice allocations for family purchases. No spending grant becomes payment authority. See docs/family.md. Activity reports can be exported as Excel-compatible UTF-8 CSV (request totals, not ledger totals). Runtime: checks/run_odoo_tests.sh core or full with trusted checkouts and voucher_test* disposable database.
 
 Optional bilateral business module matjari_vouchers_business shares native payment matching/creation with the base voucher addon. Two authorized accountants record their own companies' native payments; no cross-company accounting writes or duplicate ledger. Same-database, same-currency pilot with reciprocal company allowlists. See docs/business.md for limitations and runtime tests.
+
+Business vouchers now support counterproposals, bilateral cancellation resolution via original native cancellations/reversals, and independent native customer invoice/vendor bill reconciliation. See docs/business.md. No direct payment cancellation from the adapter; no second accounting engine.
