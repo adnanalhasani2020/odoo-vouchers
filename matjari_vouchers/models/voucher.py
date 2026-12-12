@@ -16,7 +16,7 @@ from odoo.addons.matjari_merchant_accounts.models.merchant import record_id
 SIDES = [("customer", "Customer"), ("merchant", "Merchant")]
 KINDS = [("receipt", "Receipt"), ("disbursement", "Disbursement")]
 STATES = [("pending", "Pending review"), ("accepted", "Accepted"),
-          ("rejected", "Rejected"), ("withdrawn", "Withdrawn")]
+          ("rejected", "Rejected"), ("withdrawn", "Withdrawn"), ("cancelled", "Cancelled by agreement")]
 METHODS = [("cash", "Cash"), ("bank", "Bank transfer"), ("other", "Other")]
 
 
@@ -134,6 +134,8 @@ class Voucher(models.Model):
         self.ensure_one()
         if not self.payment_id:
             return "unlinked"
+        if self.state == "cancelled" and self.payment_id.state == "canceled" and self.payment_id.move_id.state == "cancel":
+            return "cancelled"
         return "linked" if self._matches_payment(self.payment_id) else "needs_review"
 
     def _summary(self):
