@@ -442,7 +442,8 @@ class Voucher(models.Model):
         if payment.move_id:
             self.env.cr.execute("SELECT id FROM account_move WHERE id = %s FOR UPDATE", [payment.move_id.id])
             payment.move_id.invalidate_recordset()
-        if not voucher._matches_payment(payment.sudo().with_context({})):
+        if (not voucher._matches_payment(payment.sudo().with_context({}))
+                or payment.move_id.reversal_move_ids.filtered(lambda m: m.state != "cancel")):
             raise ValidationError(_("Payment does not match the accepted request."))
         if self._records().search_count([("payment_id", "=", payment.id)]):
             raise ValidationError(_("Payment already linked."))
