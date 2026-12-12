@@ -198,7 +198,7 @@ class VoucherPages(http.Controller):
 
     @http.route("/vouchers/view/<int:voucher_id>/finance", type="http", auth="user", methods=["POST"], csrf=True)
     def finance_submit(self, voucher_id, revision, operation, company_id=None,
-                       target_id=None, confirmed=None, **kwargs):
+                       target_id=None, confirmed=None, expected_amount=None, **kwargs):
         cid = optional_id(company_id)
         rev = optional_id(revision)
         target = optional_id(target_id)
@@ -210,7 +210,7 @@ class VoucherPages(http.Controller):
         elif operation == "link":
             service._link_payment(voucher_id, rev, target, cid)
         elif operation == "settle":
-            service._settle_invoice(voucher_id, rev, cid, target, True)
+            service._settle_invoice(voucher_id, rev, cid, target, True, expected_amount)
         else:
             raise ValidationError("Unsupported accounting operation.")
         return request.redirect("/vouchers/view/%s/finance?company_id=%s" % (voucher_id, cid or ""), code=303)

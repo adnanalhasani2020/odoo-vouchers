@@ -101,8 +101,8 @@ class VoucherRequests(http.Controller):
         return self._service()._settlement_options(voucher_id, company_id, before_id)
 
     @http.route("/vouchers/v1/settlement/confirm", type="jsonrpc", auth="user", methods=["POST"])
-    def settlement_confirm(self, voucher_id, revision, company_id, invoice_id, confirmed):
-        return self._service()._settle_invoice(voucher_id, revision, company_id, invoice_id, confirmed)
+    def settlement_confirm(self, voucher_id, revision, company_id, invoice_id, confirmed, expected_amount):
+        return self._service()._settle_invoice(voucher_id, revision, company_id, invoice_id, confirmed, expected_amount)
 
     @http.route("/vouchers/v1/settlement/history", type="jsonrpc", auth="user", methods=["POST"])
     def settlement_history(self, voucher_id, company_id=None):

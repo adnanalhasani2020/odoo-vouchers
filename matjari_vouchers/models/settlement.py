@@ -2,6 +2,8 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from odoo.addons.matjari_merchant_accounts.models.merchant import record_id
 
+from .voucher import positive_amount
+
 
 class VoucherSettlement(models.Model):
     _inherit = "matjari.voucher.request"
@@ -44,7 +46,7 @@ class VoucherSettlement(models.Model):
                 ("partner_id", "=", voucher.partner_snapshot_id.id),
                 ("move_type", "=", "out_invoice"), ("state", "=", "posted"),
                 ("currency_id", "=", voucher.currency_id.id),
-                ("accounting_date" if "accounting_date" in payment_line.env["account.move"]._fields else "date", "<=", fields.Date.today())]
+                ("date", "<=", fields.Date.today())]
 
     def _eligible_invoice_line(self, voucher, payment_line, invoice):
         if (not invoice or invoice.reversal_move_ids.filtered(lambda m: m.state != "cancel")):
@@ -72,13 +74,14 @@ class VoucherSettlement(models.Model):
             if target and line.amount_residual < 0:
                 rows.append({"invoice_id": invoice.id, "name": invoice.name,
                              "residual": target.amount_residual,
-                             "suggested_amount": min(-line.amount_residual, target.amount_residual)})
+                             "suggested_amount": min(-line.amount_residual, target.amount_residual),
+                             "suggested_amount_text": format(voucher.currency_id.round(min(-line.amount_residual, target.amount_residual)), ".6f").rstrip("0").rstrip(".")})
         return {"revision": voucher.revision, "available": max(0, -line.amount_residual),
                 "currency_id": voucher.currency_id.id, "rows": rows,
                 "next_before_id": invoices[49].id if len(invoices) > 50 else None}
 
     @api.model
-    def _settle_invoice(self, voucher_id, revision, company_id, invoice_id, confirmed):
+    def _settle_invoice(self, voucher_id, revision, company_id, invoice_id, confirmed, expected_amount=None):
         if confirmed is not True:
             raise ValidationError(_("Explicit reconciliation confirmation required."))
         voucher, line = self._settlement_context(voucher_id, company_id, lock=True)
@@ -102,6 +105,9 @@ class VoucherSettlement(models.Model):
                 or line.amount_residual >= 0 or target.amount_residual <= 0):
             raise ValidationError(_("Residuals changed. Refresh."))
         expected = min(-line.amount_residual, target.amount_residual)
+        if (expected_amount is None or voucher.currency_id.compare_amounts(
+                float(positive_amount(expected_amount, voucher.currency_id.rounding)), expected) != 0):
+            raise ValidationError(_("Allocation amount changed. Refresh and confirm again."))
         prior = line.matched_debit_ids | line.matched_credit_ids
         (line | target).reconcile()
         line.invalidate_recordset()

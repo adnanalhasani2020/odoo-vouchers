@@ -378,7 +378,9 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertIn(invoice.id, [i["invoice_id"] for i in options["rows"]])
         with self.assertRaises(AccessError):
             self.client._settle_invoice(row["id"], 3, None, invoice.id, True)
-        result = self.service._settle_invoice(row["id"], 3, self.company.id, invoice.id, True)
+        with self.assertRaises(ValidationError):
+            self.service._settle_invoice(row["id"], 3, self.company.id, invoice.id, True, "99")
+        result = self.service._settle_invoice(row["id"], 3, self.company.id, invoice.id, True, "100")
         self.assertEqual(result["allocated"], 100)
         self.assertEqual(invoice.amount_residual, 50)
         allocations = self.client._settlement_history(row["id"])

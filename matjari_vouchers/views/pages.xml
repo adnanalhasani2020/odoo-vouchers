@@ -281,6 +281,7 @@
                     <input type="hidden" name="company_id" t-att-value="cid"/>
                     <input type="hidden" name="revision" t-att-value="row['revision']"/>
                     <input type="hidden" name="target_id" t-att-value="invoice['invoice_id']"/>
+                    <input type="hidden" name="expected_amount" t-att-value="invoice['suggested_amount_text']"/>
                     <p><t t-out="invoice['name']"/> · allocate <t t-out="invoice['suggested_amount']"/></p>
                     <label><input type="checkbox" name="confirmed" value="yes" required="required"/> Confirm reconciliation</label>
                     <button name="operation" value="settle">Apply</button>

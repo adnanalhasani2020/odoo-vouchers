@@ -15,3 +15,5 @@ Bilateral cancellation requires the other party's agreement. Unlinked requests c
 Native posting is off by default; the Settings administrator can enable it per company only after tests. Use checks/run_odoo_tests.sh with trusted Odoo, identity and merchant checkouts and a fresh test database. See docs/posting.md.
 
 Validated native reversal linking, restricted cash-only native reversal and linked replacement requests: docs/correction.md. Authenticated mobile-friendly web inbox and PDF request record: /vouchers. No direct model ACLs or public proof URLs. The UI is a first-pass web interface, not a complete accounting workspace. Native runtime and PDF rendering still require tests.
+
+Scoped reviewer roles, activity reports, native invoice reconciliation and web accounting workspace: docs/settlement.md. No extra ledger. Simple company-currency receipts only for direct settlement; finance writes remain off by default. Web proof upload and accounting forms are implemented but untested on a running server.
