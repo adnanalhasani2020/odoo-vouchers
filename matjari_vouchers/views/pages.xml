@@ -41,6 +41,7 @@
     <template id="voucher_inbox">
         <t t-call="matjari_vouchers.voucher_layout">
             <h1>Voucher inbox</h1>
+            <p><a t-attf-href="/vouchers/new?company_id=#{cid}">Create voucher request</a></p>
             <div class="card">
                 <div>Total: <strong t-out="counts['total']"/></div>
                 <div>Awaiting your review: <strong t-out="counts['awaiting_my_review']"/></div>
@@ -127,11 +128,12 @@
                         </t>
                     </div>
                 </form>
-                <p class="meta">Accounting posting and counterproposals use the authorized API or native Odoo accounting workflow.</p>
+                <p t-if="row['state'] == 'pending' and side != row['proposer_side']"><a t-attf-href="/vouchers/view/#{row['id']}/counter?company_id=#{cid}">Propose a correction</a></p>
+                <p class="meta">Accounting posting uses the authorized API or native Odoo accounting workflow.</p>
             </div>
             <div class="card">
                 <h2>Proof images</h2>
-                <p t-foreach="proofs" t-as="proof"><t t-out="proof['mime']"/> · <t t-out="proof['size']"/> bytes · revision <t t-out="proof['revision']"/></p>
+                <p t-foreach="proofs" t-as="proof"><a t-attf-href="/vouchers/view/#{row['id']}/proof/#{proof['id']}?company_id=#{cid}">Download proof</a> · <t t-out="proof['mime']"/> · <t t-out="proof['size']"/> bytes · revision <t t-out="proof['revision']"/></p>
                 <p t-if="not proofs">No proof images.</p>
             </div>
             <div class="card">
@@ -140,6 +142,60 @@
                     <strong t-out="event['action']"/> · <t t-out="event['side']"/> · <t t-out="event['date']"/>
                     <span t-if="event['reason']" class="note" t-out="event['reason']"/>
                 </p>
+            </div>
+        </t>
+    </template>
+    <template id="voucher_choose_account">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <h1>Select an active relationship</h1>
+            <div class="card" t-foreach="rows" t-as="row">
+                <a t-attf-href="/vouchers/new?company_id=#{cid}&amp;account_id=#{row['id']}" t-out="row.get('customer') if cid else row['merchant']"/>
+            </div>
+            <p t-if="not rows">No active relationships.</p>
+            <a t-if="cursor" t-attf-href="/vouchers/new?company_id=#{cid}&amp;before_id=#{cursor}">More accounts</a>
+        </t>
+    </template>
+    <template id="voucher_new">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <h1>New voucher request</h1>
+            <div class="card">
+                <p t-out="account.get('customer') if cid else account['merchant']"/>
+                <form action="/vouchers/new" method="post">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="company_id" t-att-value="cid"/>
+                    <input type="hidden" name="account_id" t-att-value="account['id']"/>
+                    <input type="hidden" name="request_key" t-att-value="key"/>
+                    <p><label>Type <select name="kind"><option value="receipt">Receipt (merchant receives)</option><option value="disbursement">Disbursement (merchant pays)</option></select></label></p>
+                    <p><label>Amount <input name="amount" inputmode="decimal" required="required" maxlength="19"/></label></p>
+                    <p><label>Currency <select name="currency_id"><option t-foreach="currencies" t-as="c" t-att-value="c['id']" t-att-selected="c['id'] == default_currency" t-out="c['code']"/></select></label></p>
+                    <p><label>Date <input name="payment_date" type="date" required="required" t-att-value="today" t-att-max="today"/></label></p>
+                    <p><label>Method <select name="method"><option value="cash">Cash</option><option value="bank">Bank</option><option value="other">Other</option></select></label></p>
+                    <p><label>Reference <input name="reference" maxlength="120"/></label></p>
+                    <label>Note <textarea name="note" maxlength="1000"/></label>
+                    <p class="meta">This submits a request, not a payment.</p>
+                    <button>Submit request</button>
+                </form>
+            </div>
+        </t>
+    </template>
+    <template id="voucher_counter">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <h1>Propose a correction</h1>
+            <div class="card">
+                <form method="post" t-attf-action="/vouchers/view/#{row['id']}/counter">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="company_id" t-att-value="cid"/>
+                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
+                    <p><label>Amount <input name="amount" inputmode="decimal" required="required" maxlength="19" t-att-value="amount_text"/></label></p>
+                    <p><label>Currency <select name="currency_id"><option t-foreach="currencies" t-as="c" t-att-value="c['id']" t-att-selected="c['id'] == row['currency_id']" t-out="c['code']"/></select></label></p>
+                    <p><label>Date <input name="payment_date" type="date" required="required" t-att-value="row['payment_date']"/></label></p>
+                    <p><label>Method <select name="method"><option t-foreach="['cash','bank','other']" t-as="m" t-att-value="m" t-att-selected="m == row['method']" t-out="m"/></select></label></p>
+                    <p><label>Reference <input name="reference" maxlength="120" t-att-value="row['reference']"/></label></p>
+                    <label>Note <textarea name="note" maxlength="1000" t-out="row['note']"/></label>
+                    <label>Reason <textarea name="reason" required="required" maxlength="1000"/></label>
+                    <p class="meta">The other party must review the revised request.</p>
+                    <button>Send correction</button>
+                </form>
             </div>
         </t>
     </template>
