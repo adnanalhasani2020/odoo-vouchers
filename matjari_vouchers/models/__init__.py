@@ -8,3 +8,4 @@ from . import settlement
 from . import analytics
 from . import native_payment
 from . import reminders
+from . import cross_currency

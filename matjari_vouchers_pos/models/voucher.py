@@ -35,8 +35,8 @@ class VoucherPOS(models.Model):
             return orders.browse()
         return order
 
-    def _eligible_invoice_line(self, voucher, payment_line, invoice):
-        target = super()._eligible_invoice_line(voucher, payment_line, invoice)
+    def _eligible_invoice_line(self, voucher, payment_line, invoice, cross_currency=False):
+        target = super()._eligible_invoice_line(voucher, payment_line, invoice, cross_currency=cross_currency)
         if not target:
             return target
         # Native non-POS invoices follow existing rules; do not alter POS

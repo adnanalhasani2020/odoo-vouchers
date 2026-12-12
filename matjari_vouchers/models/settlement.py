@@ -63,13 +63,14 @@ class VoucherSettlement(models.Model):
                 ("currency_id", "=", voucher.currency_id.id),
                 ("date", "<=", fields.Date.today())]
 
-    def _eligible_invoice_line(self, voucher, payment_line, invoice):
+    def _eligible_invoice_line(self, voucher, payment_line, invoice, cross_currency=False):
         if (not invoice or invoice.reversal_move_ids.filtered(lambda m: m.state != "cancel")):
             return payment_line.browse()
         lines = invoice.line_ids.filtered(lambda l: l.account_id.account_type == self._settlement_account_type(voucher))
         if (len(lines) != 1 or lines.account_id != payment_line.account_id
                 or lines.partner_id.id != voucher.partner_snapshot_id.id
-                or lines.currency_id != payment_line.currency_id
+                or lines.currency_id != invoice.currency_id
+                or (not cross_currency and lines.currency_id != payment_line.currency_id)
                 or lines.amount_residual_currency * self._invoice_sign(voucher) <= 0 or lines.balance * self._invoice_sign(voucher) <= 0
                 or lines.amount_currency * self._invoice_sign(voucher) <= 0
                 or any(t.tax_exigibility == "on_payment" for t in invoice.line_ids.tax_ids)
