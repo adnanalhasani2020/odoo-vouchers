@@ -153,6 +153,7 @@ class Voucher(models.Model):
                 "method": self.method, "reference": self.reference or "", "note": self.note or "",
                 "state": self.state, "revision": self.revision,
                 "payment_status": self._payment_status(), "payment_id": self.payment_id.id or None,
+                "native_payment_number": self.payment_id.name or None if self.payment_id else None,
                 "created_at": fields.Datetime.to_string(self.create_date)}
 
     def _event(self, actor_id, side, action, reason=""):

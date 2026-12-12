@@ -17,3 +17,5 @@ Native posting is off by default; the Settings administrator can enable it per c
 Validated native reversal linking, restricted cash-only native reversal and linked replacement requests: docs/correction.md. Authenticated mobile-friendly web inbox and PDF request record: /vouchers. No direct model ACLs or public proof URLs. The UI is a first-pass web interface, not a complete accounting workspace. Native runtime and PDF rendering still require tests.
 
 Scoped reviewer roles, activity reports, native invoice reconciliation and web accounting workspace: docs/settlement.md. No extra ledger. Simple company-currency receipts only for direct settlement; finance writes remain off by default. Web proof upload and accounting forms are implemented but untested on a running server.
+
+Single-step accountant approval is implemented: approve and create native account.payment (including native action_post), or approve and link an existing payment, atomically. No duplicate payment model. See docs/posting.md. The company pilot gate still defaults off and runtime tests remain required.

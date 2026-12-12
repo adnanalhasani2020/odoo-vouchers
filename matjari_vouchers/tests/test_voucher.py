@@ -388,3 +388,45 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertEqual(allocations["rows"][0]["amount"], 100)
         with self.assertRaises(ValidationError):
             self.service._settle_invoice(row["id"], 4, self.company.id, invoice.id, True)
+
+    def test_approve_and_record_native_receipt_atomic(self):
+        line = self._cash_method()
+        row = self._submit()
+        options = self.service._approval_options(row["id"], self.company.id)
+        self.assertIn(line.id, [x["method_line_id"] for x in options["posting"]["rows"]])
+        with self.assertRaises(AccessError):
+            self.client._approve_and_record(row["id"], 1, None, True, method_line_id=line.id)
+        self.company.matjari_voucher_posting_enabled = True
+        with self.assertRaises(ValidationError):
+            self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=2147483647)
+        unchanged = self.client._detail(row["id"])
+        self.assertEqual(unchanged["state"], "pending")
+        self.assertEqual(unchanged["revision"], 1)
+        result = self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=line.id)
+        self.assertEqual(result["state"], "accepted")
+        self.assertEqual(result["payment_status"], "linked")
+        payment = self.env["account.payment"].browse(result["payment_id"])
+        self.assertEqual(payment.move_id.state, "posted")
+        self.assertEqual(payment.payment_type, "inbound")
+        self.assertEqual(payment.partner_id, self.customer.partner_id)
+        self.assertEqual(payment.amount, 100)
+        with self.assertRaises(ValidationError):
+            self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=line.id)
+
+    def test_approve_links_existing_native_payment_without_duplication(self):
+        line = self._cash_method()
+        payment = self.env["account.payment"].create({
+            "company_id": self.company.id, "partner_id": self.customer.partner_id.id,
+            "partner_type": "customer", "payment_type": "inbound",
+            "amount": 100, "currency_id": self.company.currency_id.id,
+            "date": fields.Date.today(), "journal_id": line.journal_id.id,
+            "payment_method_line_id": line.id,
+        })
+        payment.action_post()
+        row = self._submit()
+        options = self.service._approval_options(row["id"], self.company.id)
+        self.assertTrue(any(x["id"] == payment.id and x["matches"] for x in options["candidates"]["rows"]))
+        count = self.env["account.payment"].search_count([])
+        result = self.service._approve_and_record(row["id"], 1, self.company.id, True, payment_id=payment.id)
+        self.assertEqual(result["payment_id"], payment.id)
+        self.assertEqual(self.env["account.payment"].search_count([]), count)

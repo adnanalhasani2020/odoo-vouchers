@@ -60,8 +60,16 @@ class VoucherPages(http.Controller):
         cid = optional_id(company_id)
         service = self._service()
         side, voucher = service._get(voucher_id, cid)
+        finance = side == "merchant" and request.env.user.has_group("account.group_account_manager")
+        approval = None
+        if finance and voucher.state == "pending" and voucher.proposer_side == "customer":
+            try:
+                approval = service._approval_options(voucher_id, cid)
+            except (AccessError, ValidationError):
+                # Historical or suspended relationships may still be readable.
+                pass
         return self._page("voucher_detail", {"row": voucher._summary(), "side": side, "cid": cid or "",
-                          "finance": side == "merchant" and request.env.user.has_group("account.group_account_manager"),
+                          "finance": finance, "approval": approval,
                           "allocations": service._settlement_history(voucher_id, cid),
                           "history": service._history(voucher_id, cid)["rows"],
                           "proofs": service._proofs(voucher_id, cid)["rows"]})
@@ -214,3 +222,12 @@ class VoucherPages(http.Controller):
         else:
             raise ValidationError("Unsupported accounting operation.")
         return request.redirect("/vouchers/view/%s/finance?company_id=%s" % (voucher_id, cid or ""), code=303)
+
+    @http.route("/vouchers/view/<int:voucher_id>/approve", type="http", auth="user", methods=["POST"], csrf=True)
+    def approve_and_record(self, voucher_id, revision, company_id=None, confirmed=None,
+                           method_line_id=None, payment_id=None, **kwargs):
+        cid = optional_id(company_id)
+        self._service()._approve_and_record(
+            voucher_id, optional_id(revision), cid, confirmed == "yes",
+            optional_id(method_line_id), optional_id(payment_id))
+        return request.redirect("/vouchers/view/%s?company_id=%s" % (voucher_id, cid or ""), code=303)

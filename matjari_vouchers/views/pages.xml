@@ -107,6 +107,38 @@
                 <p>Approval is not confirmation that money was transferred.</p>
                 <a t-attf-href="/vouchers/view/#{row['id']}/pdf?company_id=#{cid}">Download request PDF</a>
             </div>
+            <div class="card" t-if="approval is not None">
+                <h2>Approve and record native Odoo payment</h2>
+                <p class="meta">Confirm actual receipt or payment. Approval and accounting registration succeed together, or neither is saved.</p>
+                <t t-set="posting" t-value="approval['posting']"/>
+                <t t-set="candidates" t-value="approval['candidates']"/>
+                <p t-if="candidates['truncated']">More possible payments exist. Review in native accounting before recording.</p>
+                <form t-foreach="candidates['rows']" t-as="candidate" method="post" t-attf-action="/vouchers/view/#{row['id']}/approve">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="company_id" t-att-value="cid"/>
+                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
+                    <input type="hidden" name="payment_id" t-att-value="candidate['id']"/>
+                    <p><t t-out="candidate['name']"/> · <t t-out="candidate['state']"/>
+                        <span t-if="candidate['already_linked']"> · already linked</span></p>
+                    <t t-if="candidate['matches'] and not candidate['already_linked']">
+                        <label><input type="checkbox" name="confirmed" value="yes" required="required"/> I verified this payment.</label>
+                        <button>Approve and link existing payment</button>
+                    </t>
+                </form>
+                <p t-if="not posting['posting_enabled']">New accounting registration is disabled for this company.</p>
+                <p t-if="not posting['rows']">No eligible payment method configured.</p>
+                <form t-if="posting['posting_enabled'] and posting['rows'] and not candidates['rows'] and not candidates['truncated']" method="post" t-attf-action="/vouchers/view/#{row['id']}/approve">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="company_id" t-att-value="cid"/>
+                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
+                    <label>Journal and method <select name="method_line_id" required="required">
+                        <option t-foreach="posting['rows']" t-as="option" t-att-value="option['method_line_id']"><t t-out="option['journal']"/> / <t t-out="option['method']"/></option>
+                    </select></label>
+                    <p><label><input type="checkbox" name="confirmed" value="yes" required="required"/> I verified the actual payment.</label></p>
+                    <button t-if="row['kind'] == 'receipt'">Approve and record receipt</button>
+                    <button t-else="">Approve and record disbursement</button>
+                </form>
+            </div>
             <div class="card" t-if="row['state'] in ('pending','accepted')">
                 <h2>Review</h2>
                 <form method="post" t-attf-action="/vouchers/view/#{row['id']}/decision">
@@ -116,7 +148,7 @@
                     <textarea name="reason" maxlength="1000" placeholder="Reason (required for rejection or cancellation)"/>
                     <div class="fields">
                         <t t-if="row['state'] == 'pending'">
-                            <button t-if="side != row['proposer_side']" name="operation" value="accept">Accept</button>
+                            <button t-if="side != row['proposer_side']" name="operation" value="accept">Accept request only</button>
                             <button t-if="side != row['proposer_side']" name="operation" value="reject">Reject</button>
                             <button t-if="side == row['origin']" name="operation" value="withdraw">Withdraw</button>
                         </t>

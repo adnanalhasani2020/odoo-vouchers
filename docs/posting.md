@@ -12,3 +12,8 @@ All routes authenticated JSON-RPC POST under /vouchers/v1. Customer cannot post.
 Native duplicate detection is intentionally conservative: distinct same-day same-amount transactions may require manual native posting and linking. It does not prove absence of duplicates from external workflows or bank statements. The existing relationship row serializes platform mutations, but unrelated native accounting writers do not use this lock. Test concurrency and duplicate behavior before deployment.
 
 - cancel/withdraw: voucher_id, revision, optional company_id. Only requesting side may withdraw a still-pending cancellation; original accepted request stays intact, posting/linking may resume. Withdrawal and later renewed cancellation are audited.
+
+## Single-step accountant approval
+- approval/options: voucher_id, company_id. Pending customer proposal only, authorized accountant. Lists eligible journals and potential existing payments before consent.
+- approval/confirm: voucher_id, revision, company_id, confirmed=true, and exactly one of method_line_id (create native payment) or payment_id (link existing native posted payment). Calls the existing consent and native accounting services inside one savepoint; failures roll back consent and accounting together. New posting requires company pilot enablement. Linking retains existing accounting authorization and duplicate checks. No money transmission.
+- The web review screen offers Approve and record receipt/disbursement or Approve and link existing payment, separately from Accept request only. Customer approval of a merchant proposal and non-accountant review are consent only. Accounting posting can follow as a separate authorized action. This preserves the no-accounting-side-effect contract of /decide.

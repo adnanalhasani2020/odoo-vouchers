@@ -111,3 +111,13 @@ class VoucherRequests(http.Controller):
     @http.route("/vouchers/v1/report", type="jsonrpc", auth="user", methods=["POST"])
     def report(self, start_date, end_date, company_id=None, account_id=None):
         return self._service()._activity_report(start_date, end_date, company_id, account_id)
+
+    @http.route("/vouchers/v1/approval/options", type="jsonrpc", auth="user", methods=["POST"])
+    def approval_options(self, voucher_id, company_id):
+        return self._service()._approval_options(voucher_id, company_id)
+
+    @http.route("/vouchers/v1/approval/confirm", type="jsonrpc", auth="user", methods=["POST"])
+    def approval_confirm(self, voucher_id, revision, company_id, confirmed,
+                         method_line_id=None, payment_id=None):
+        return self._service()._approve_and_record(voucher_id, revision, company_id, confirmed,
+                                                    method_line_id, payment_id)
