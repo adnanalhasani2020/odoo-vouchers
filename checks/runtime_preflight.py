@@ -3,6 +3,7 @@ Does not fetch, publish or change any data. Never pass arbitrary Odoo CLI option
 """
 import ast
 import configparser
+from contextlib import closing
 import getpass
 import os
 from pathlib import Path
@@ -44,7 +45,7 @@ def methods(path, contracts):
     for name, expected in contracts.items():
         node = nodes.get(name)
         args = [a.arg for a in node.args.posonlyargs + node.args.args] if node else []
-        if args[:len(expected)] != expected:
+        if node is None or args[:len(expected)] != expected:
             raise ValueError("Incompatible method: " + path.name + ":" + name)
 
 
@@ -73,7 +74,7 @@ def validate_sources(mode):
     manifest(phone_addon, ["base", "auth_signup", "portal"])
     manifest(merchant_addon, ["matjari_phone_identity", "mail"])
     methods(merchant_addon / "models/merchant.py", {
-        "record_id": [], "_manager": ["self", "company_id"],
+        "record_id": ["value"], "_manager": ["self", "company_id"],
         "_customer": ["self"], "_active_relationship": ["self", "user", "company"],
         "_lock": ["self"], "_list": ["self", "company_id", "before_id", "state"],
     })
@@ -89,8 +90,7 @@ def validate_sources(mode):
     view = ET.parse(account_dir / "views/account_payment_view.xml")
     if not view.findall(".//*[@id='view_account_payment_form']"):
         raise ValueError("Native payment form XML ID missing.")
-    if not any("account.action_report_payment_receipt" in p.read_text(encoding="utf-8")
-               for p in [payment]):
+    if "account.action_report_payment_receipt" not in payment.read_text(encoding="utf-8"):
         raise ValueError("Native receipt action unavailable.")
     addons = [odoo / "odoo/addons", odoo / "addons", phone, merchant, ROOT]
     modules = ["matjari_vouchers"]
@@ -128,7 +128,7 @@ def db_settings():
 
 def verify_empty_database(settings):
     import psycopg2
-    with psycopg2.connect(**settings, connect_timeout=5) as conn:
+    with closing(psycopg2.connect(**settings, connect_timeout=5)) as conn:
         if conn.server_version < 160000:
             raise ValueError("PostgreSQL 16 or newer required.")
         with conn.cursor() as cur:

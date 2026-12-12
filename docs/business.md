@@ -52,3 +52,5 @@ Runtime HTTP rendering, report rendering, notifications, proof authorization, mu
 
 ### Batch settlement
 The business settlement/batch/preview and settlement/batch/confirm endpoints use the same native batch engine described in settlement.md, with company_id and request_id rather than voucher_id. Each side can settle up to 20 own eligible invoices or bills in the order supplied. Shared web selection and preview use the same engine. No invoice IDs or amounts enter shared audit events.
+
+Exact successful approval retries are supported per company side, using the original authorized accountant, source revision and target. A successful retry returns the current request summary without another accounting write. Existing older sides without replay metadata require a detail refresh.

@@ -1,6 +1,10 @@
 import ast
 import pathlib
 import unittest
+from unittest.mock import patch
+import tempfile
+import os
+from runtime_preflight import db_settings, methods, fields_present
 import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
 import re
@@ -105,6 +109,33 @@ class BusinessContractTests(unittest.TestCase):
         notifications = (addon / "models/notifications.py").read_text()
         self.assertIn("matjari_notify_accounts", notifications)
         self.assertIn(".message_notify(", notifications)
+
+
+class RuntimePreflightTests(unittest.TestCase):
+    def test_reject_unsafe_database_configuration(self):
+        for name, host in (("matjari", "127.0.0.1"),
+                           ("voucher_test_01", "production.example"),
+                           ("voucher_test_01;DROP", "127.0.0.1")):
+            with self.subTest(name=name, host=host):
+                with patch.dict(os.environ, {"ODOO_DB": name, "PGHOST": host}, clear=True):
+                    with self.assertRaises(ValueError):
+                        db_settings()
+        with patch.dict(os.environ, {"ODOO_DB": "voucher_test_01", "PGHOST": "127.0.0.1",
+                                    "PGPORT": "5432", "PGUSER": "odoo"}, clear=True):
+            self.assertEqual(db_settings()["dbname"], "voucher_test_01")
+
+    def test_source_contract_rejects_missing_method_and_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "model.py"
+            path.write_text("class Model:\n    payment_id = None\n    def reconcile(self): pass\n")
+            methods(path, {"reconcile": ["self"]})
+            fields_present(path, ["payment_id"])
+            with self.assertRaises(ValueError):
+                methods(path, {"missing": []})
+            with self.assertRaises(ValueError):
+                methods(path, {"reconcile": ["self", "extra"]})
+            with self.assertRaises(ValueError):
+                fields_present(path, ["absent"])
 
 
 class AmountTests(unittest.TestCase):
