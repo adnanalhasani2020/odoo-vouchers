@@ -7,7 +7,6 @@ from .voucher import clean_text, SIDES
 class VoucherCancellation(models.Model):
     _inherit = "matjari.voucher.request"
 
-    state = fields.Selection(selection_add=[("cancelled", "Cancelled by agreement")], ondelete={"cancelled": "set default"})
     cancellation_state = fields.Selection([
         ("none", "None"), ("pending", "Pending"), ("rejected", "Rejected"),
         ("agreed", "Agreed"), ("resolved", "Resolved"),
