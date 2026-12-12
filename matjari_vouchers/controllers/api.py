@@ -105,3 +105,11 @@ class VoucherRequests(http.Controller):
                          method_line_id=None, payment_id=None):
         return self._service()._approve_and_record(voucher_id, revision, company_id, confirmed,
                                                     method_line_id, payment_id)
+
+    @http.route("/vouchers/v1/settlement/batch/preview", type="jsonrpc", auth="user", methods=["POST"])
+    def batch_preview(self, voucher_id, company_id, invoice_ids):
+        return self._service()._settlement_batch_preview(voucher_id, company_id, invoice_ids)
+
+    @http.route("/vouchers/v1/settlement/batch/confirm", type="jsonrpc", auth="user", methods=["POST"])
+    def batch_confirm(self, voucher_id, revision, company_id, allocations, confirmed):
+        return self._service()._settlement_batch_confirm(voucher_id, revision, company_id, allocations, confirmed)

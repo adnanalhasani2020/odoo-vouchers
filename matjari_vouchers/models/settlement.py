@@ -149,6 +149,97 @@ class VoucherSettlement(models.Model):
         return invoice, expected
 
     @api.model
+    def _batch_ids(self, invoice_ids):
+        if not isinstance(invoice_ids, list) or not 1 <= len(invoice_ids) <= 20:
+            raise ValidationError(_("Select between one and twenty invoices."))
+        ids = [record_id(i) for i in invoice_ids]
+        if len(set(ids)) != len(ids):
+            raise ValidationError(_("Repeated invoice."))
+        return ids
+
+    @api.model
+    def _native_batch_plan(self, voucher, line, invoice_ids, lock=False):
+        ids = self._batch_ids(invoice_ids)
+        invoices = line.env["account.move"].search(
+            self._invoice_domain(voucher, line) + [("id", "in", ids)])
+        if set(invoices.ids) != set(ids):
+            raise AccessError(_("One or more invoices are unavailable."))
+        if lock:
+            self.env.cr.execute("SELECT id FROM account_move WHERE id IN %s ORDER BY id FOR UPDATE",
+                                [tuple(sorted(ids))])
+            invoices.invalidate_recordset()
+        by_id = {i.id: i for i in invoices}
+        targets = []
+        for iid in ids:
+            invoice = by_id[iid]
+            target = self._eligible_invoice_line(voucher, line, invoice)
+            if not target:
+                raise ValidationError(_("One or more invoices are not eligible."))
+            targets.append(target)
+        if lock:
+            line_ids = sorted({line.id, *(t.id for t in targets)})
+            self.env.cr.execute("SELECT id FROM account_move_line WHERE id IN %s ORDER BY id FOR UPDATE",
+                                [tuple(line_ids)])
+            line.env["account.move.line"].browse(line_ids).invalidate_recordset()
+            invoices.invalidate_recordset()
+            if any(by_id[iid].state != "posted" or self._eligible_invoice_line(
+                    voucher, line, by_id[iid]) != target for iid, target in zip(ids, targets)):
+                raise ValidationError(_("Invoice eligibility changed. Refresh."))
+        currency = voucher.currency_id
+        sign = self._invoice_sign(voucher)
+        remaining = currency.round(max(0, -sign * line.amount_residual))
+        initial = remaining
+        rows = []
+        for iid, target in zip(ids, targets):
+            residual = currency.round(sign * target.amount_residual)
+            amount = currency.round(min(remaining, residual))
+            if amount <= 0:
+                raise ValidationError(_("Insufficient remaining payment for all selected invoices."))
+            rows.append({"invoice_id": iid, "name": by_id[iid].name, "residual": residual,
+                         "amount": amount, "amount_text": format(amount, ".6f").rstrip("0").rstrip(".")})
+            remaining = currency.round(remaining - amount)
+        return {"revision": voucher.revision, "currency_id": currency.id, "rows": rows,
+                "available": initial, "allocated": currency.round(initial - remaining), "remaining": remaining}
+
+    @api.model
+    def _native_batch_confirm(self, voucher, line, allocations):
+        if not voucher.company_id.matjari_voucher_posting_enabled:
+            raise AccessError(_("Voucher accounting operations are disabled."))
+        if not isinstance(allocations, list) or not 1 <= len(allocations) <= 20:
+            raise ValidationError(_("Select between one and twenty invoices."))
+        if any(not isinstance(row, dict) or set(row) != {"invoice_id", "amount"} for row in allocations):
+            raise ValidationError(_("Invalid allocation data."))
+        ids = self._batch_ids([row["invoice_id"] for row in allocations])
+        plan = self._native_batch_plan(voucher, line, ids, lock=True)
+        for actual, expected in zip(allocations, plan["rows"]):
+            canonical = positive_amount(actual["amount"], voucher.currency_id.rounding)
+            if voucher.currency_id.compare_amounts(float(canonical), expected["amount"]) != 0:
+                raise ValidationError(_("Allocation changed. Refresh the entire plan."))
+        # All callers wrap this operation in one savepoint. The existing native
+        # reconciliation worker rechecks each allocation and verifies its partials.
+        for expected in plan["rows"]:
+            line.invalidate_recordset()
+            self._native_settle(voucher, line, expected["invoice_id"], expected["amount_text"])
+        return plan
+
+    @api.model
+    def _settlement_batch_preview(self, voucher_id, company_id, invoice_ids):
+        voucher, line = self._settlement_context(voucher_id, company_id)
+        return self._native_batch_plan(voucher, line, invoice_ids)
+
+    @api.model
+    def _settlement_batch_confirm(self, voucher_id, revision, company_id, allocations, confirmed):
+        if confirmed is not True:
+            raise ValidationError(_("Explicit confirmation required."))
+        with self.env.cr.savepoint():
+            voucher, line = self._settlement_context(voucher_id, company_id, lock=True)
+            voucher._check_revision(revision)
+            plan = self._native_batch_confirm(voucher, line, allocations)
+            voucher.write({"revision": voucher.revision + 1})
+            voucher._event(self.env.uid, "merchant", "settle_batch", str(len(plan["rows"])))
+            return {"voucher": voucher._summary(), "allocation": plan}
+
+    @api.model
     def _settlement_history(self, voucher_id, company_id=None):
         _, voucher = self._get(voucher_id, company_id)
         return self._native_settlement_history(voucher)

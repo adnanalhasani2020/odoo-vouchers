@@ -90,3 +90,11 @@ class BusinessVoucherAPI(http.Controller):
     @http.route("/vouchers/v1/business/report", type="jsonrpc", auth="user", methods=["POST"])
     def report(self, company_id, start_date, end_date, counterparty_id=None):
         return self._service()._activity_report(company_id, start_date, end_date, counterparty_id)
+
+    @http.route("/vouchers/v1/business/settlement/batch/preview", type="jsonrpc", auth="user", methods=["POST"])
+    def batch_preview(self, company_id, request_id, invoice_ids):
+        return self._service()._settlement_batch_preview(company_id, request_id, invoice_ids)
+
+    @http.route("/vouchers/v1/business/settlement/batch/confirm", type="jsonrpc", auth="user", methods=["POST"])
+    def batch_confirm(self, company_id, request_id, revision, allocations, confirmed):
+        return self._service()._settlement_batch_confirm(company_id, request_id, revision, allocations, confirmed)

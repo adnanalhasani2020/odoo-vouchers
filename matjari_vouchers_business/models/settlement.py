@@ -63,3 +63,20 @@ class BusinessVoucherSettlement(models.Model):
             result["other_matches_hidden"] = True
         result["rows"] = filtered
         return result
+
+    @api.model
+    def _settlement_batch_preview(self, company_id, request_id, invoice_ids):
+        company, row, own, service, line = self._settlement_context(company_id, request_id)
+        return service._native_batch_plan(own, line, invoice_ids)
+
+    @api.model
+    def _settlement_batch_confirm(self, company_id, request_id, revision, allocations, confirmed):
+        if confirmed is not True:
+            raise ValidationError(_("Explicit confirmation required."))
+        with self.env.cr.savepoint():
+            company, row, own, service, line = self._settlement_context(company_id, request_id, lock=True)
+            row._check_revision(revision)
+            plan = service._native_batch_confirm(own, line, allocations)
+            row.write({"revision": row.revision + 1})
+            row._event(company, self.env.uid, "settle_batch")
+            return {"voucher": row._summary(company), "allocation": plan}
