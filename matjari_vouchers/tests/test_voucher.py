@@ -1,0 +1,107 @@
+from odoo import Command, fields
+from odoo.exceptions import AccessError, ValidationError
+from odoo.tests import TransactionCase, tagged
+
+
+@tagged("post_install", "-at_install", "matjari_vouchers")
+class TestVoucherWorkflow(TransactionCase):
+    def setUp(self):
+        super().setUp()
+        self.company = self.env.company
+        self.accounts = self.env["matjari.merchant.account"]
+        self.service = self.env["matjari.voucher.request"]
+        self.accounts._set_directory(self.company.id, True)
+        self.company.matjari_notify_accounts = False
+        portal = self.env.ref("base.group_portal")
+        self.customer = self.env["res.users"].create({
+            "name": "Voucher test customer", "login": "voucher-test-customer",
+            "group_ids": [Command.set([portal.id])],
+        })
+        self.stranger = self.env["res.users"].create({
+            "name": "Voucher test stranger", "login": "voucher-test-stranger",
+            "group_ids": [Command.set([portal.id])],
+        })
+        self.env["matjari.phone.identity"].sudo()._bind(self.customer, "+967700009811", "sms")
+        self.env["matjari.phone.identity"].sudo()._bind(self.stranger, "+967700009812", "sms")
+        aid = self.accounts.with_user(self.customer)._request(self.company.id)["id"]
+        self.accounts._act(aid, "accept", self.company.id, 1)
+        self.aid = aid
+        self.client = self.service.with_user(self.customer)
+        self.values = {"kind": "receipt", "currency_id": self.company.currency_id.id,
+                       "amount": "100", "payment_date": fields.Date.to_string(fields.Date.today()),
+                       "method": "cash", "reference": "TEST", "note": ""}
+
+    def _submit(self):
+        return self.client._submit(self.aid, "voucher-test-key-0001", **self.values)
+
+    def test_idempotency_and_no_automatic_posting(self):
+        payments = self.env["account.payment"].sudo().search_count([])
+        moves = self.env["account.move"].sudo().search_count([])
+        first = self._submit()
+        self.assertEqual(first["id"], self._submit()["id"])
+        with self.assertRaises(ValidationError):
+            self.client._submit(self.aid, "voucher-test-key-0001", **dict(self.values, amount="200"))
+        with self.assertRaises(AccessError):
+            self.client._decide(first["id"], 1, "accept")
+        accepted = self.service._decide(first["id"], 1, "accept", self.company.id)
+        self.assertEqual(accepted["state"], "accepted")
+        self.assertEqual(accepted["payment_status"], "unlinked")
+        self.assertEqual(payments, self.env["account.payment"].sudo().search_count([]))
+        self.assertEqual(moves, self.env["account.move"].sudo().search_count([]))
+        with self.assertRaises(ValidationError):
+            self.service._decide(first["id"], 1, "accept", self.company.id)
+
+    def test_counter_and_audit(self):
+        row = self._submit()
+        proposal = dict(self.values, amount="200")
+        proposal.pop("kind")
+        counter = self.service._decide(row["id"], 1, "counter", self.company.id, "Corrected amount", proposal)
+        self.assertEqual(counter["proposer_side"], "merchant")
+        self.assertEqual(counter["revision"], 2)
+        with self.assertRaises(AccessError):
+            self.service._decide(row["id"], 2, "accept", self.company.id)
+        accepted = self.client._decide(row["id"], 2, "accept")
+        self.assertEqual(accepted["amount"], 200)
+        rows = self.client._history(row["id"])["rows"]
+        self.assertEqual([x["action"] for x in rows], ["accept", "counter", "submit"])
+        self.assertEqual([x["snapshot"]["amount"] for x in rows], [200, 200, 100])
+
+    def test_scoped_access_and_raw_orm_denial(self):
+        row = self._submit()
+        stranger = self.service.with_user(self.stranger)
+        self.assertFalse(stranger._list_requests()["rows"])
+        for method in (stranger._detail, stranger._history):
+            with self.assertRaises(AccessError):
+                method(row["id"])
+        with self.assertRaises(AccessError):
+            stranger._decide(row["id"], 1, "withdraw")
+        with self.assertRaises(AccessError):
+            self.client.browse(row["id"]).read(["state"])
+        with self.assertRaises(AccessError):
+            self.client.browse(row["id"]).write({"state": "accepted"})
+        with self.assertRaises(AccessError):
+            self.client._list_requests(company_id=self.company.id)
+        self.assertIn(self.company.currency_id.id,
+                      [x["id"] for x in self.client._currencies(self.aid)["rows"]])
+
+    def test_suspend_prevents_acceptance(self):
+        row = self._submit()
+        self.accounts._act(self.aid, "suspend", self.company.id, 2)
+        with self.assertRaises(AccessError):
+            self.service._decide(row["id"], 1, "accept", self.company.id)
+        self.assertEqual(self.client._decide(row["id"], 1, "withdraw")["state"], "withdrawn")
+
+    def test_merchant_origin_disbursement(self):
+        row = self.service._submit(self.aid, "voucher-test-merchant-1",
+                                   company_id=self.company.id, **dict(self.values, kind="disbursement"))
+        with self.assertRaises(AccessError):
+            self.service._decide(row["id"], 1, "accept", self.company.id)
+        self.assertEqual(self.client._decide(row["id"], 1, "reject", reason="Not received")["state"], "rejected")
+
+    def test_unrelated_payment_cannot_link(self):
+        row = self._submit()
+        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        with self.assertRaises(AccessError):
+            self.client._link_payment(row["id"], 2, 2147483647, None)
+        with self.assertRaises(AccessError):
+            self.service._link_payment(row["id"], 2, 2147483647, self.company.id)
