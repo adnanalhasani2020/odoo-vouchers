@@ -21,3 +21,5 @@ Scoped reviewer roles, activity reports, native invoice reconciliation and web a
 Single-step accountant approval is the only financial approval path: approve and create native account.payment (including native action_post), or approve and link an existing payment, atomically. No duplicate payment model. See docs/posting.md. The company pilot gate still defaults off and runtime tests remain required.
 
 Version 20.0.1.3.0 removes previous separate posting/link routes and consent-only merchant approval; an upgrade migration retains historical requests without payment as awaiting accounting. Runtime migration testing is still required.
+
+Optional family-sale integration: install matjari_vouchers_family to read owner-authorized native invoice allocations for family purchases. No spending grant becomes payment authority. See docs/family.md. Activity reports can be exported as Excel-compatible UTF-8 CSV (request totals, not ledger totals). Runtime: checks/run_odoo_tests.sh core or full with trusted checkouts and voucher_test* disposable database.

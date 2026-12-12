@@ -263,6 +263,7 @@
                 <button>Apply</button>
             </form>
             <p class="meta">Request amounts by payment date and current state, not accounting balances or cash flows.</p>
+            <p><a t-attf-href="/vouchers/report/csv?company_id=#{cid}&amp;start_date=#{report['start_date']}&amp;end_date=#{report['end_date']}">Export CSV (Excel compatible)</a></p>
             <div class="card" t-foreach="report['rows']" t-as="item">
                 <strong><t t-out="item['requested_amount']"/> <t t-out="item['currency']"/></strong>
                 <p><t t-out="item['kind']"/> · <t t-out="item['state']"/> · <t t-out="item['count']"/> requests</p>

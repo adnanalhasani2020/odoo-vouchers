@@ -7,8 +7,9 @@ import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ADDON = ROOT / "matjari_vouchers"
-for path in ADDON.rglob("*.py"):
-    ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+for addon in (ADDON, ROOT / "matjari_vouchers_family"):
+    for path in addon.rglob("*.py"):
+        ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 manifest = ast.literal_eval((ADDON / "__manifest__.py").read_text())
 assert set(manifest["depends"]) == {"matjari_merchant_accounts", "account", "web"}
 for rel in manifest["data"]:
@@ -41,6 +42,20 @@ class WorkflowContractTests(unittest.TestCase):
         controller = (ADDON / "controllers/pages.py").read_text()
         self.assertIn("account.action_report_payment_receipt", controller)
         self.assertIn("payment.env", controller)
+
+
+class FamilyContractTests(unittest.TestCase):
+    def test_optional_adapter(self):
+        addon = ROOT / "matjari_vouchers_family"
+        manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
+        self.assertEqual(set(manifest["depends"]), {"matjari_vouchers", "matjari_family_sale"})
+        self.assertFalse(manifest["auto_install"])
+        self.assertEqual(manifest["data"], [])
+        model = (addon / "models/voucher.py").read_text()
+        self.assertIn("._owned(", model)
+        self.assertIn("._settlement_history(", model)
+        for operation in (".create(", ".write(", ".unlink(", ".reconcile(", "action_post("):
+            self.assertNotIn(operation, model)
 
 
 class AmountTests(unittest.TestCase):

@@ -7,7 +7,20 @@ set -euo pipefail
 : "${ODOO_DB:?Set ODOO_DB to a fresh disposable PostgreSQL database}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PYTHON="${PYTHON:-python3}"
+MODE="${1:-core}"
+if [[ "$MODE" == core || "$MODE" == full ]]; then shift || true; else echo "Use core or full"; exit 2; fi
+if [[ "$ODOO_DB" != voucher_test* ]]; then
+  echo "Safety: use a disposable database named voucher_test*." >&2; exit 2
+fi
+ADDONS="$ODOO_DIR/odoo/addons,$ODOO_DIR/addons,$PHONE_DIR,$MERCHANT_DIR,$ROOT"
+MODULES=matjari_vouchers
+TAGS=/matjari_vouchers
+if [[ "$MODE" == full ]]; then
+  : "${FAMILY_DIR:?Set FAMILY_DIR to compatible family checkout}"
+  ADDONS="$ADDONS,$FAMILY_DIR"
+  MODULES="$MODULES,matjari_vouchers_family"
+  TAGS="$TAGS,/matjari_vouchers_family"
+fi
 exec "$PYTHON" "$ODOO_DIR/odoo-bin" \
-  --addons-path="$ODOO_DIR/odoo/addons,$ODOO_DIR/addons,$PHONE_DIR,$MERCHANT_DIR,$ROOT" \
-  -d "$ODOO_DB" -i matjari_vouchers --test-enable --test-tags /matjari_vouchers \
-  --stop-after-init --workers=0 --max-cron-threads=0 "$@"
+  --addons-path="$ADDONS" -d "$ODOO_DB" -i "$MODULES" \
+  --test-enable --test-tags "$TAGS" --stop-after-init --workers=0 --max-cron-threads=0 "$@"

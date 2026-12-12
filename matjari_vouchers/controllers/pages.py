@@ -1,4 +1,6 @@
 import base64
+import csv
+import io
 from uuid import uuid4
 
 from odoo import fields, http
@@ -255,5 +257,25 @@ class VoucherPages(http.Controller):
         return request.make_response(pdf, headers=[
             ("Content-Type", "application/pdf"),
             ("Content-Disposition", 'attachment; filename="odoo-payment-%s.pdf"' % payment.id),
+            ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
+        ])
+
+    @http.route("/vouchers/report/csv", type="http", auth="user", methods=["GET"])
+    def activity_report_csv(self, start_date, end_date, company_id=None, **kwargs):
+        report = self._service()._activity_report(start_date, end_date, optional_id(company_id))
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["basis", "start_date", "end_date", "currency", "kind", "state", "count", "requested_amount"])
+        for row in report["rows"]:
+            # Only bounded system selection values, ISO dates and numeric aggregates;
+            # still neutralize spreadsheet formula prefixes in configured currency names.
+            currency = row["currency"]
+            if currency.lstrip().startswith(("=", "+", "-", "@")) or currency.startswith(("\t", "\r", "\n")):
+                currency = "'" + currency
+            writer.writerow([report["basis"], start_date, end_date, currency, row["kind"],
+                             row["state"], row["count"], format(row["requested_amount"], ".6f")])
+        return request.make_response(output.getvalue().encode("utf-8-sig"), headers=[
+            ("Content-Type", "text/csv; charset=utf-8"),
+            ("Content-Disposition", 'attachment; filename="voucher-activity.csv"'),
             ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
         ])

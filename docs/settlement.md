@@ -16,3 +16,5 @@ All POST JSON-RPC /vouchers/v1:
 - Request detail displays current allocations and scoped proof upload/download. Native reversal/cancellation resolution and complex settlement remain native Odoo or authorized API operations.
 
 Runtime tests included, not yet executed on an Odoo server. Before production validate access, HTTP forms, concurrency, native reconciliation, cash basis/FX exclusions and actual role configuration.
+
+Activity report CSV: authenticated GET /vouchers/report/csv with start_date/end_date and optional company_id. Uses same report authorization and aggregates; Excel-compatible UTF-8 BOM, no free-text notes or customer names. Not a ledger export.
