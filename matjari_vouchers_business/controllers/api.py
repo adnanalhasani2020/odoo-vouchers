@@ -98,3 +98,11 @@ class BusinessVoucherAPI(http.Controller):
     @http.route("/vouchers/v1/business/settlement/batch/confirm", type="jsonrpc", auth="user", methods=["POST"])
     def batch_confirm(self, company_id, request_id, revision, allocations, confirmed):
         return self._service()._settlement_batch_confirm(company_id, request_id, revision, allocations, confirmed)
+
+    @http.route("/vouchers/v1/business/settlement/cross/options", type="jsonrpc", auth="user", methods=["POST"])
+    def cross_options(self, company_id, request_id, before_id=None):
+        return self._service()._cross_options(company_id, request_id, before_id)
+
+    @http.route("/vouchers/v1/business/settlement/cross/confirm", type="jsonrpc", auth="user", methods=["POST"])
+    def cross_confirm(self, company_id, request_id, revision, invoice_id, token, confirmed):
+        return self._service()._cross_confirm(company_id, request_id, revision, invoice_id, token, confirmed)

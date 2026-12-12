@@ -80,3 +80,20 @@ class BusinessVoucherSettlement(models.Model):
             row.write({"revision": row.revision + 1})
             row._event(company, self.env.uid, "settle_batch")
             return {"voucher": row._summary(company), "allocation": plan}
+
+    @api.model
+    def _cross_options(self, company_id, request_id, before_id=None):
+        company, row, own, service, line = self._settlement_context(company_id, request_id)
+        return service._native_cross_options(own, line, before_id)
+
+    @api.model
+    def _cross_confirm(self, company_id, request_id, revision, invoice_id, token, confirmed):
+        if confirmed is not True:
+            raise ValidationError(_("Explicit confirmation required."))
+        with self.env.cr.savepoint():
+            company, row, own, service, line = self._settlement_context(company_id, request_id, lock=True)
+            row._check_revision(revision)
+            plan = service._native_cross_confirm(own, line, invoice_id, token)
+            row.write({"revision": row.revision + 1})
+            row._event(company, self.env.uid, "settle_cross_currency")
+            return {"voucher": row._summary(company), "allocation": plan}

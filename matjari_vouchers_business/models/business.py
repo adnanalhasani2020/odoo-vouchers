@@ -107,9 +107,7 @@ class BusinessVoucher(models.Model):
 
     @api.model
     def _validate_shared_currency(self, payer, payee, currency):
-        if payer.currency_id != payee.currency_id:
-            raise ValidationError(_("Both companies must have the same accounting base currency in this pilot."))
-        if not currency.active or (currency != payer.currency_id and
+        if not currency.active or ((currency != payer.currency_id or currency != payee.currency_id) and
                 not (payer.matjari_voucher_foreign_currency_enabled and payee.matjari_voucher_foreign_currency_enabled)):
             raise ValidationError(_("Both companies must enable the shared foreign currency workflow."))
 

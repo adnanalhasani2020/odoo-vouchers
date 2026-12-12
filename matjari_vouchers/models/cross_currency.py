@@ -1,5 +1,6 @@
 import hashlib
 import json
+import math
 
 from odoo import api, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -46,6 +47,14 @@ class VoucherCrossCurrency(models.Model):
                 or line.company_currency_id not in (target.currency_id, line.currency_id)
                 or (line | target).matched_debit_ids or (line | target).matched_credit_ids):
             raise ValidationError(_("Use native accounting for previously matched or complex cross-currency entries."))
+        foreign = target.currency_id if line.currency_id == line.company_currency_id else line.currency_id
+        # Native preview may consult the historical rate for the base-currency
+        # line. Refuse missing or future-only rates rather than using fallback.
+        base = line if line.currency_id == line.company_currency_id else target
+        date = base.move_id.invoice_date or base.date
+        rate, rate_date = foreign._get_rates(line.company_id, date)[foreign.id]
+        if not rate_date or rate_date > date or not math.isfinite(rate) or rate <= 0:
+            raise ValidationError(_("A valid historical native exchange rate is required."))
         return invoice, target
 
     @api.model

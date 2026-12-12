@@ -293,10 +293,15 @@ class VoucherSettlement(models.Model):
                     hidden = True
                     continue
                 row = rows.setdefault(invoice.id, {"invoice_id": invoice.id, "name": invoice.name,
-                    "kind": invoice.move_type, "amount": 0})
+                    "kind": invoice.move_type, "amount": 0,
+                    "payment_currency_id": voucher.currency_id.id, "payment_currency": voucher.currency_id.name,
+                    "invoice_currency_id": other.currency_id.id, "invoice_currency": other.currency_id.name,
+                    "invoice_amount": 0})
                 row["amount"] += partial.debit_amount_currency if debit else partial.credit_amount_currency
+                row["invoice_amount"] += partial.credit_amount_currency if debit else partial.debit_amount_currency
         for row in rows.values():
             row["amount"] = voucher.currency_id.round(row["amount"])
+            row["invoice_amount"] = self.env["res.currency"].browse(row["invoice_currency_id"]).round(row["invoice_amount"])
         return {"rows": list(rows.values()), "currency_id": voucher.currency_id.id,
                 "available": voucher.currency_id.round(sum(abs(l.amount_residual_currency) for l in lines))
                 if lines and all(l.currency_id == voucher.currency_id for l in lines) else None,
