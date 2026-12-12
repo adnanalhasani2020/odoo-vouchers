@@ -62,3 +62,15 @@ class BusinessVoucherAPI(http.Controller):
     @http.route("/vouchers/v1/business/cancel/resolve", type="jsonrpc", auth="user", methods=["POST"])
     def cancel_resolve(self, company_id, request_id, revision, reason, reversal_id=None):
         return self._service()._cancel_resolve(company_id, request_id, revision, reason, reversal_id)
+
+    @http.route("/vouchers/v1/business/settlement/options", type="jsonrpc", auth="user", methods=["POST"])
+    def settlement_options(self, company_id, request_id, before_id=None):
+        return self._service()._settlement_options(company_id, request_id, before_id)
+
+    @http.route("/vouchers/v1/business/settlement/confirm", type="jsonrpc", auth="user", methods=["POST"])
+    def settlement_confirm(self, company_id, request_id, revision, invoice_id, confirmed, expected_amount):
+        return self._service()._settle_invoice(company_id, request_id, revision, invoice_id, confirmed, expected_amount)
+
+    @http.route("/vouchers/v1/business/settlement/history", type="jsonrpc", auth="user", methods=["POST"])
+    def settlement_history(self, company_id, request_id):
+        return self._service()._settlement_history(company_id, request_id)
