@@ -3,6 +3,15 @@ from odoo.exceptions import AccessError, ValidationError
 from odoo.addons.matjari_merchant_accounts.models.merchant import record_id
 
 
+class Company(models.Model):
+    _inherit = "res.company"
+
+    matjari_voucher_posting_enabled = fields.Boolean(
+        string="Enable voucher payment posting",
+        default=False, groups="base.group_system",
+        help="Pilot only: allow accountants to record verified payments through voucher requests.")
+
+
 class VoucherPosting(models.Model):
     _inherit = "matjari.voucher.request"
 
@@ -45,7 +54,7 @@ class VoucherPosting(models.Model):
     @api.model
     def _posting_options(self, voucher_id, company_id):
         voucher = self._posting_request(voucher_id, company_id)
-        return {"revision": voucher.revision, "rows": [
+        return {"revision": voucher.revision, "posting_enabled": voucher.company_id.matjari_voucher_posting_enabled, "rows": [
             {"journal_id": line.journal_id.id, "journal": line.journal_id.name,
              "method_line_id": line.id, "method": line.name}
             for line in self._eligible_lines(voucher)]}
@@ -76,6 +85,8 @@ class VoucherPosting(models.Model):
             raise ValidationError(_("Explicit confirmation of actual payment is required."))
         voucher = self._posting_request(voucher_id, company_id, lock=True)
         voucher._check_revision(revision)
+        if not voucher.company_id.matjari_voucher_posting_enabled:
+            raise AccessError(_("Voucher payment posting is disabled for this company."))
         method_line_id = record_id(method_line_id)
         line = self._eligible_lines(voucher).filtered(lambda l: l.id == method_line_id)
         if not line:

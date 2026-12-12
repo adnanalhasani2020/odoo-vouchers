@@ -134,3 +134,42 @@ class TestVoucherWorkflow(TransactionCase):
         with self.assertRaises(ValidationError):
             self.service._decide(row["id"], 1, "accept", self.company.id)
         self.assertEqual(self.service._decide(row["id"], 2, "accept", self.company.id)["state"], "accepted")
+
+    def test_cancellation_requires_other_side(self):
+        row = self._submit()
+        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self.client._cancel_request(row["id"], 2, "Wrong transfer")
+        self.assertEqual(row["cancellation_state"], "pending")
+        with self.assertRaises(AccessError):
+            self.client._cancel_decide(row["id"], 3, True)
+        with self.assertRaises(ValidationError):
+            self.service._link_payment(row["id"], 3, 1, self.company.id)
+        with self.assertRaises(ValidationError):
+            self.service._post_payment(row["id"], 3, self.company.id, 1, True)
+        row = self.service._cancel_decide(row["id"], 3, True, company_id=self.company.id)
+        self.assertEqual(row["state"], "cancelled")
+        self.assertEqual(row["cancellation_state"], "resolved")
+        self.assertEqual(row["payment_status"], "unlinked")
+
+    def test_posting_disabled_and_explicit_confirmation(self):
+        row = self._submit()
+        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        self.company.matjari_voucher_posting_enabled = False
+        with self.assertRaises(ValidationError):
+            self.service._post_payment(row["id"], 2, self.company.id, 1, False)
+        with self.assertRaises(AccessError):
+            self.service._post_payment(row["id"], 2, self.company.id, 1, True)
+        with self.assertRaises(AccessError):
+            self.client._post_payment(row["id"], 2, self.company.id, 1, True)
+        self.assertEqual(self.client._detail(row["id"])["payment_status"], "unlinked")
+
+    def test_cancellation_reject_and_retry(self):
+        row = self._submit()
+        row = self.service._decide(row["id"], 1, "accept", self.company.id)
+        row = self.service._cancel_request(row["id"], 2, "Mistake", self.company.id)
+        with self.assertRaises(ValidationError):
+            self.client._cancel_decide(row["id"], 3, False)
+        row = self.client._cancel_decide(row["id"], 3, False, "Verified")
+        self.assertEqual(row["cancellation_state"], "rejected")
+        row = self.client._cancel_request(row["id"], 4, "New information")
+        self.assertEqual(row["cancellation_state"], "pending")

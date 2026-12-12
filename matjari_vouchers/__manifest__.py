@@ -4,7 +4,7 @@
     "summary": "Mutual review of merchant payment requests",
     "license": "LGPL-3",
     "depends": ["matjari_merchant_accounts", "account"],
-    "data": [],
+    "data": ["views/company.xml"],
     "installable": True,
     "application": False,
 }

@@ -1,6 +1,7 @@
 import ast
 import pathlib
 import unittest
+import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
 import re
 
@@ -10,7 +11,8 @@ for path in ADDON.rglob("*.py"):
     ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 manifest = ast.literal_eval((ADDON / "__manifest__.py").read_text())
 assert set(manifest["depends"]) == {"matjari_merchant_accounts", "account"}
-assert not manifest["data"]
+for rel in manifest["data"]:
+    ET.parse(ADDON / rel)
 tree = ast.parse((ADDON / "models/voucher.py").read_text())
 # Isolate pure validator without importing Odoo. This is not an ORM/runtime test.
 node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "positive_amount")

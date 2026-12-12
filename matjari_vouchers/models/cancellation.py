@@ -86,11 +86,3 @@ class VoucherCancellation(models.Model):
         voucher._event(self.env.uid, side, "cancel_resolve", reason)
         return voucher._summary()
 
-    @api.model
-    def _link_payment(self, voucher_id, revision, payment_id, company_id):
-        side, voucher = self._get(voucher_id, company_id, lock=True)
-        if side != "merchant":
-            raise AccessError(_("Merchant accountant required."))
-        if voucher.cancellation_state in ("pending", "agreed", "resolved"):
-            raise ValidationError(_("Resolve cancellation before linking a payment."))
-        return super()._link_payment(voucher_id, revision, payment_id, company_id)

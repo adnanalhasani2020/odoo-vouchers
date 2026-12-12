@@ -386,6 +386,8 @@ class Voucher(models.Model):
         voucher._check_revision(revision)
         if voucher.state != "accepted" or voucher.payment_id:
             raise ValidationError(_("Only an accepted, unlinked request can be linked."))
+        if voucher.cancellation_state in ("pending", "agreed", "resolved"):
+            raise ValidationError(_("Resolve cancellation before linking a payment."))
         self._require_active(voucher.account_id)
         self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
         # Read native payment under the real accountant, with only the authorized company.

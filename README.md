@@ -11,3 +11,5 @@ Optional generic alerts use the merchant account notification opt-in and Odoo ma
 Proof images are private, limited JPEG/PNG attachments with revision history and an authorized API. No public attachment token or payment verification claim.
 
 Bilateral cancellation requires the other party's agreement. Unlinked requests can be closed without a financial effect. Linked requests require native Odoo cancellation and verification before the voucher is marked cancelled. No automatic reversal. See docs/posting.md.
+
+Native posting is off by default; the Settings administrator can enable it per company only after tests. Use checks/run_odoo_tests.sh with trusted Odoo, identity and merchant checkouts and a fresh test database. See docs/posting.md.

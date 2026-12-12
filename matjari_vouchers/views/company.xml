@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="company_form_voucher_posting" model="ir.ui.view">
+        <field name="name">res.company.form.matjari.voucher.posting</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="matjari_merchant_accounts.company_form_merchant_accounts"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='matjari_merchant_accounts']/group" position="inside">
+                <field name="matjari_voucher_posting_enabled"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
