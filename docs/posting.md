@@ -10,3 +10,5 @@ All routes authenticated JSON-RPC POST under /vouchers/v1. Customer cannot post.
 - cancel/resolve: voucher_id, revision, company_id, reason. Merchant accountant verifies linked native payment canceled and retained move canceled, then closes voucher. No direct cancellation or reversal API. Native lock-date, reconciliation, legal and localization rules remain authoritative. Reversal entries, replacement payments and re-linking are not yet supported. Never delete financial history.
 
 Native duplicate detection is intentionally conservative: distinct same-day same-amount transactions may require manual native posting and linking. It does not prove absence of duplicates from external workflows or bank statements. The existing relationship row serializes platform mutations, but unrelated native accounting writers do not use this lock. Test concurrency and duplicate behavior before deployment.
+
+- cancel/withdraw: voucher_id, revision, optional company_id. Only requesting side may withdraw a still-pending cancellation; original accepted request stays intact, posting/linking may resume. Withdrawal and later renewed cancellation are audited.
