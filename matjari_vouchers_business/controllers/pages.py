@@ -6,7 +6,7 @@ from uuid import uuid4
 from odoo import fields, http
 from odoo.exceptions import AccessError, ValidationError
 from odoo.http import request
-from odoo.addons.matjari_vouchers.controllers.pages import optional_id
+from odoo.addons.matjari_vouchers.controllers.pages import optional_id, batch_form_ids, batch_form_allocations
 
 
 class BusinessVoucherPages(http.Controller):
@@ -183,3 +183,21 @@ class BusinessVoucherPages(http.Controller):
             ("Content-Disposition", 'attachment; filename="business-voucher-activity.csv"'),
             ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
         ])
+
+    @http.route("/vouchers/business/view/<int:rid>/batch/preview", type="http", auth="user", methods=["POST"], csrf=True)
+    def batch_preview(self, rid, company_id, **kwargs):
+        cid = optional_id(company_id)
+        plan = self._service()._settlement_batch_preview(cid, rid, batch_form_ids())
+        response = request.render("matjari_vouchers.voucher_batch_preview", {
+            "plan": plan, "cid": cid, "confirm_url": "/vouchers/business/view/%s/batch/confirm" % rid,
+            "back_url": "/vouchers/business/view/%s?company_id=%s" % (rid, cid)})
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @http.route("/vouchers/business/view/<int:rid>/batch/confirm", type="http", auth="user", methods=["POST"], csrf=True)
+    def batch_confirm(self, rid, company_id, revision, confirmed=None, **kwargs):
+        cid = optional_id(company_id)
+        self._service()._settlement_batch_confirm(cid, rid, optional_id(revision),
+                                                  batch_form_allocations(), confirmed == "yes")
+        return self._back(cid, rid)

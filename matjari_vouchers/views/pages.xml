@@ -283,6 +283,9 @@
             </div>
             <div class="card" t-if="settlement is not None">
                 <h2>Apply to invoice</h2>
+                <t t-call="matjari_vouchers.voucher_batch_select">
+                    <t t-set="batch_url" t-value="'/vouchers/view/%s/batch/preview' % row['id']"/>
+                </t>
                 <p>Available: <t t-out="settlement['available']"/> <t t-out="row['currency']"/></p>
                 <form t-foreach="settlement['rows']" t-as="invoice" method="post">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -298,6 +301,43 @@
                 <p t-if="not settlement['rows']">No eligible invoice on this page.</p>
             </div>
             <p class="meta">Complex reconciliation, reversal and cancellation use native accounting or the authorized API.</p>
+        </t>
+    </template>
+    <template id="voucher_batch_select">
+        <form t-if="settlement['rows']" method="post" t-att-action="batch_url">
+            <h3>Allocate to several invoices</h3>
+            <p class="meta">Select up to 20 invoices. Allocation follows their displayed order, with the final invoice partially paid if necessary.</p>
+            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+            <input type="hidden" name="company_id" t-att-value="cid"/>
+            <p t-foreach="settlement['rows']" t-as="item">
+                <label><input type="checkbox" name="invoice_ids" t-att-value="item['invoice_id']"/>
+                    <t t-out="item['name']"/> · remaining <t t-out="item['residual']"/></label>
+            </p>
+            <button>Preview allocation</button>
+        </form>
+    </template>
+    <template id="voucher_batch_preview">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <a t-att-href="back_url">Back without recording</a>
+            <h1>Confirm invoice allocations</h1>
+            <div class="card">
+                <p>Available: <t t-out="plan['available']"/></p>
+                <p>Allocated: <t t-out="plan['allocated']"/></p>
+                <p>Remaining: <t t-out="plan['remaining']"/></p>
+            </div>
+            <form method="post" t-att-action="confirm_url">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <input type="hidden" name="revision" t-att-value="plan['revision']"/>
+                <div class="card" t-foreach="plan['rows']" t-as="item">
+                    <input type="hidden" name="invoice_ids" t-att-value="item['invoice_id']"/>
+                    <input type="hidden" name="amounts" t-att-value="item['amount_text']"/>
+                    <strong t-out="item['name']"/>
+                    <p>Allocate <t t-out="item['amount']"/> of <t t-out="item['residual']"/></p>
+                </div>
+                <p><label><input type="checkbox" name="confirmed" value="yes" required="required"/> Confirm entire allocation</label></p>
+                <button>Reconcile all selected invoices</button>
+            </form>
         </t>
     </template>
 </odoo>

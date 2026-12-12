@@ -176,6 +176,9 @@
                 <p t-foreach="allocations['rows']" t-as="item"><t t-out="item['name']"/> · <t t-out="item['amount']"/> <t t-out="row['currency']"/></p>
                 <p t-if="allocations.get('available') is not None">Unallocated: <t t-out="allocations['available']"/></p>
                 <t t-if="settlement is not None">
+                    <t t-call="matjari_vouchers.voucher_batch_select">
+                        <t t-set="batch_url" t-value="'/vouchers/business/view/%s/batch/preview' % row['id']"/>
+                    </t>
                     <form t-foreach="settlement['rows']" t-as="invoice" method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
                         <t t-call="matjari_vouchers_business.action_fields"/>
                         <input type="hidden" name="invoice_id" t-att-value="invoice['invoice_id']"/>

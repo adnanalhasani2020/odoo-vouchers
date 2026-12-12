@@ -10,6 +10,21 @@ from odoo.http import request
 from odoo.addons.matjari_merchant_accounts.models.merchant import record_id
 
 
+def batch_form_ids():
+    values = request.httprequest.form.getlist("invoice_ids")
+    if not 1 <= len(values) <= 20:
+        raise ValidationError("Select one to twenty invoices.")
+    return [optional_id(value) for value in values]
+
+
+def batch_form_allocations():
+    ids = batch_form_ids()
+    amounts = request.httprequest.form.getlist("amounts")
+    if len(ids) != len(amounts):
+        raise ValidationError("Invalid allocation form.")
+    return [{"invoice_id": iid, "amount": amount} for iid, amount in zip(ids, amounts)]
+
+
 def optional_id(value):
     if value in (None, ""):
         return None
@@ -279,3 +294,19 @@ class VoucherPages(http.Controller):
             ("Content-Disposition", 'attachment; filename="voucher-activity.csv"'),
             ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
         ])
+
+    @http.route("/vouchers/view/<int:voucher_id>/batch/preview", type="http", auth="user", methods=["POST"], csrf=True)
+    def batch_preview(self, voucher_id, company_id, **kwargs):
+        cid = optional_id(company_id)
+        service = self._service()
+        plan = service._settlement_batch_preview(voucher_id, cid, batch_form_ids())
+        return self._page("voucher_batch_preview", {"plan": plan, "cid": cid,
+            "confirm_url": "/vouchers/view/%s/batch/confirm" % voucher_id,
+            "back_url": "/vouchers/view/%s/finance?company_id=%s" % (voucher_id, cid)})
+
+    @http.route("/vouchers/view/<int:voucher_id>/batch/confirm", type="http", auth="user", methods=["POST"], csrf=True)
+    def batch_confirm(self, voucher_id, company_id, revision, confirmed=None, **kwargs):
+        cid = optional_id(company_id)
+        self._service()._settlement_batch_confirm(voucher_id, optional_id(revision), cid,
+                                                  batch_form_allocations(), confirmed == "yes")
+        return request.redirect("/vouchers/view/%s/finance?company_id=%s" % (voucher_id, cid), code=303)
