@@ -53,14 +53,14 @@ class VoucherPosting(models.Model):
         payments = self._native_env(voucher)["account.payment"].search([
             ("company_id", "=", voucher.company_id.id),
             ("partner_id", "=", voucher.partner_snapshot_id.id),
-            ("partner_type", "=", "customer"),
+            ("partner_type", "=", voucher._payment_partner_type()),
             ("payment_type", "=", "inbound" if voucher.kind == "receipt" else "outbound"),
             ("currency_id", "=", voucher.currency_id.id),
             ("date", "=", voucher.payment_date),
             ("state", "not in", ["canceled", "rejected"]),
         ], limit=101)
         matched = payments.filtered(lambda p: voucher.currency_id.compare_amounts(p.amount, voucher.amount) == 0)
-        linked = self._records().search([("payment_id", "in", matched.ids)]).mapped("payment_id").ids
+        linked = self._native_payment_claimed_ids(matched.ids)
         return {"rows": [{"id": p.id, "name": p.name or "", "state": p.state,
                           "already_linked": p.id in linked,
                           "matches": (voucher._matches_payment(p.sudo().with_context({}))
@@ -74,6 +74,15 @@ class VoucherPosting(models.Model):
         self._require_finance()
         if voucher.state != "confirmed" or voucher.payment_id:
             raise ValidationError(_("An unrecorded confirmed request is required."))
+        payment = self._create_native_payment(voucher, method_line_id, "Matjari voucher %s" % voucher.id)
+        voucher.write({"payment_id": payment.id, "state": "accepted", "posting_actor_id": self.env.uid,
+                       "posted_at": fields.Datetime.now(), "revision": voucher.revision + 1})
+        voucher._event(self.env.uid, "merchant", "post_payment")
+        return voucher._summary()
+
+    @api.model
+    def _create_native_payment(self, voucher, method_line_id, memo):
+        self._require_finance()
         if not voucher.company_id.matjari_voucher_posting_enabled:
             raise AccessError(_("Voucher payment posting is disabled for this company."))
         method_line_id = record_id(method_line_id)
@@ -99,27 +108,24 @@ class VoucherPosting(models.Model):
         payment = env["account.payment"].create({
             "company_id": voucher.company_id.id,
             "partner_id": voucher.partner_snapshot_id.id,
-            "partner_type": "customer",
+            "partner_type": voucher._payment_partner_type(),
             "payment_type": direction,
             "amount": voucher.amount,
             "currency_id": voucher.currency_id.id,
             "date": voucher.payment_date,
             "journal_id": line.journal_id.id,
             "payment_method_line_id": line.id,
-            "memo": "Matjari voucher %s" % voucher.id,
+            "memo": memo,
             "payment_reference": voucher.reference or False,
         })
         if (not payment.outstanding_account_id or not payment.destination_account_id
-                or payment.destination_account_id.account_type != "asset_receivable"
+                or payment.destination_account_id.account_type != ("asset_receivable" if voucher._payment_partner_type() == "customer" else "liability_payable")
                 or payment.payment_method_line_id != line):
             raise ValidationError(_("Native payment configuration is incomplete."))
         payment.action_post()
         if not voucher._matches_payment(payment.sudo().with_context({})):
             raise ValidationError(_("Native posting did not produce a matching posted accounting entry."))
-        voucher.write({"payment_id": payment.id, "state": "accepted", "posting_actor_id": self.env.uid,
-                       "posted_at": fields.Datetime.now(), "revision": voucher.revision + 1})
-        voucher._event(self.env.uid, "merchant", "post_payment")
-        return voucher._summary()
+        return payment
 
     @api.model
     def _approval_request(self, voucher_id, company_id, lock=False):

@@ -112,6 +112,9 @@ class Voucher(models.Model):
         if (not partner or not partner.active or partner.parent_id or partner.child_ids
                 or partner.is_company or (snapshot and partner != snapshot)):
             raise AccessError(_("Unambiguous individual customer contact required."))
+        if self.env["res.company"].sudo().with_context({}, active_test=False).search_count(
+                [("partner_id", "=", partner.id)], limit=1):
+            raise AccessError(_("Company contacts require the business voucher workflow."))
         if self.env["res.users"].sudo().with_context({}, active_test=False).search_count(
                 [("partner_id", "=", partner.id)], limit=2) != 1:
             raise AccessError(_("Shared customer contact is not supported."))
@@ -415,23 +418,31 @@ class Voucher(models.Model):
         data = proof.data
         return dict(proof._metadata(), data=data.decode("ascii") if isinstance(data, bytes) else data)
 
+    def _payment_partner_type(self):
+        return "customer"
+
     def _matches_payment(self, payment):
         self.ensure_one()
+        return self.account_id.partner_id == self.partner_snapshot_id and self._matches_native_payment(self, payment)
+
+    @api.model
+    def _matches_native_payment(self, voucher, payment):
+        partner_type = voucher._payment_partner_type()
         if (not payment or not payment.move_id or payment.move_id.state != "posted"
                 or payment.state not in ("paid", "reconciled")
-                or payment.company_id != self.company_id
-                or payment.move_id.company_id != self.company_id
-                or payment.partner_id != self.partner_snapshot_id
-                or self.account_id.partner_id != self.partner_snapshot_id
-                or payment.partner_type != "customer"
-                or payment.payment_type != ("inbound" if self.kind == "receipt" else "outbound")
-                or payment.currency_id != self.currency_id
-                or payment.date != self.payment_date
-                or self.currency_id.compare_amounts(payment.amount, self.amount) != 0
-                or payment.journal_id.type != ({"cash": "cash", "bank": "bank"}.get(self.method, payment.journal_id.type))):
+                or payment.company_id != voucher.company_id
+                or payment.move_id.company_id != voucher.company_id
+                or payment.partner_id != voucher.partner_snapshot_id
+                or payment.partner_type != partner_type
+                or payment.payment_type != ("inbound" if voucher.kind == "receipt" else "outbound")
+                or payment.currency_id != voucher.currency_id
+                or payment.date != voucher.payment_date
+                or voucher.currency_id.compare_amounts(payment.amount, voucher.amount) != 0
+                or payment.journal_id.type != ({"cash": "cash", "bank": "bank"}.get(voucher.method, payment.journal_id.type))):
             return False
-        receivables = payment.move_id.line_ids.filtered(lambda l: l.account_id.account_type == "asset_receivable")
-        return bool(receivables and all(l.partner_id == self.partner_snapshot_id for l in receivables))
+        account_type = "asset_receivable" if partner_type == "customer" else "liability_payable"
+        receivables = payment.move_id.line_ids.filtered(lambda l: l.account_id.account_type == account_type)
+        return bool(receivables and all(l.partner_id == voucher.partner_snapshot_id for l in receivables))
 
     @api.model
     def _record_existing_payment(self, voucher, payment_id):
@@ -443,9 +454,19 @@ class Voucher(models.Model):
             raise ValidationError(_("Resolve cancellation before linking a payment."))
         self._require_active(voucher.account_id)
         self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
+        payment = self._get_matching_native_payment(voucher, payment_id)
+        voucher.write({"payment_id": payment.id, "state": "accepted", "revision": voucher.revision + 1})
+        voucher._event(self.env.uid, "merchant", "link_payment")
+        return voucher._summary()
+
+    @api.model
+    def _native_payment_claimed_ids(self, payment_ids):
+        return set(self._records().search([("payment_id", "in", payment_ids)]).mapped("payment_id").ids)
+
+    @api.model
+    def _get_matching_native_payment(self, voucher, payment_id):
         # Read native payment under the real accountant, with only the authorized company.
-        payment = self.env["account.payment"].with_context(
-            {}, allowed_company_ids=[voucher.company_id.id]).search([
+        payment = self._native_env(voucher)["account.payment"].search([
             ("id", "=", record_id(payment_id)), ("company_id", "=", voucher.company_id.id)], limit=1)
         if not payment:
             raise AccessError(_("Payment unavailable."))
@@ -459,11 +480,9 @@ class Voucher(models.Model):
         if (not voucher._matches_payment(payment.sudo().with_context({}))
                 or payment.move_id.reversal_move_ids.filtered(lambda m: m.state != "cancel")):
             raise ValidationError(_("Payment does not match the accepted request."))
-        if self._records().search_count([("payment_id", "=", payment.id)]):
+        if payment.id in self._native_payment_claimed_ids([payment.id]):
             raise ValidationError(_("Payment already linked."))
-        voucher.write({"payment_id": payment.id, "state": "accepted", "revision": voucher.revision + 1})
-        voucher._event(self.env.uid, "merchant", "link_payment")
-        return voucher._summary()
+        return payment
 
 
 class VoucherEvent(models.Model):
