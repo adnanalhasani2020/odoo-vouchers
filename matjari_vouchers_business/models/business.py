@@ -11,6 +11,7 @@ from odoo.addons.matjari_vouchers.models.voucher import clean_text
 class Company(models.Model):
     _inherit = "res.company"
 
+    matjari_business_voucher_lock_version = fields.Integer(default=0, copy=False, groups="base.group_system")
     matjari_business_voucher_company_ids = fields.Many2many(
         "res.company", "matjari_business_voucher_company_rel", "company_id", "counterparty_id",
         string="Business voucher counterparties", groups="base.group_system",
@@ -71,6 +72,20 @@ class BusinessVoucher(models.Model):
             raise AccessError(_("Mutual company authorization required."))
 
     @api.model
+    def _lock_pair(self, company, other):
+        # Serialize distinct voucher requests for this company pair, not only
+        # mutations of the same request. Updating a version forces stale
+        # repeatable-read transactions to retry.
+        for cid in sorted([company.id, other.id]):
+            self.env.cr.execute("""
+                UPDATE res_company
+                   SET matjari_business_voucher_lock_version =
+                       COALESCE(matjari_business_voucher_lock_version, 0) + 1
+                 WHERE id = %s
+            """, [cid])
+        (company | other).invalidate_recordset()
+
+    @api.model
     def _company_partner(self, company):
         partner = company.partner_id
         if (not partner or not partner.active or not partner.is_company
@@ -94,6 +109,8 @@ class BusinessVoucher(models.Model):
         company = self._actor_company(company_id)
         other = self.env["res.company"].sudo().with_context({}).browse(record_id(counterparty_id)).exists()
         self._allowed_pair(company, other)
+        self._lock_pair(company, other)
+        self._allowed_pair(company, other)
         if direction not in ("pay", "receive"):
             raise ValidationError(_("Invalid payment direction."))
         if not isinstance(request_key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,80}", request_key):
@@ -115,7 +132,7 @@ class BusinessVoucher(models.Model):
         previous = self._records().search([("origin_id", "=", company.id),
                                           ("request_key", "=", request_key)], limit=1)
         if previous:
-            if previous.request_digest != digest:
+            if previous.origin_actor_id.id != self.env.uid or previous.request_digest != digest:
                 raise ValidationError(_("Retry key already used for different data."))
             return previous._summary(company)
         values["amount"] = float(values["amount"])
@@ -162,6 +179,7 @@ class BusinessVoucher(models.Model):
         self.ensure_one()
         own = self._side(company)
         other = self.side_ids - own
+        own_status, other_status = own._payment_status(), other._payment_status()
         return {"id": self.id, "payer_id": self.payer_id.id, "payer": self.payer_id.name,
                 "payee_id": self.payee_id.id, "payee": self.payee_id.name,
                 "origin_id": self.origin_id.id, "state": self.state, "revision": self.revision,
@@ -169,9 +187,11 @@ class BusinessVoucher(models.Model):
                 "payment_date": fields.Date.to_string(self.payment_date), "method": self.method,
                 "reference": self.reference or "", "note": self.note or "",
                 "own_kind": own.kind, "own_payment_id": own.payment_id.id or None,
-                "own_payment_status": own._payment_status(),
-                "other_payment_status": other._payment_status(),
-                "own_payment_number": own.payment_id.name if own._payment_status() == "linked" else None}
+                "own_payment_status": own_status,
+                "other_payment_status": other_status,
+                "accounting_status": "needs_review" if "needs_review" in (own_status, other_status) else (
+                    "both_recorded" if own_status == other_status == "linked" else "incomplete"),
+                "own_payment_number": own.payment_id.name if own_status == "linked" else None}
 
     @api.model
     def _detail(self, company_id, request_id):
@@ -233,6 +253,9 @@ class BusinessVoucher(models.Model):
         company, row = self._get(company_id, request_id, lock)
         other = row.payee_id if company == row.payer_id else row.payer_id
         self._allowed_pair(company, other)
+        if lock:
+            self._lock_pair(company, other)
+            self._allowed_pair(company, other)
         own = row._side(company)
         remote = row._side(other)
         if (own.partner_snapshot_id != self._company_partner(other)
