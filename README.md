@@ -7,3 +7,5 @@ The workflow supports two parties, receipt/disbursement requests (from merchant 
 Development only. Do not use for live money until Odoo installation, role, multi-company, race and accounting lifecycle tests pass. API contract: docs/api.md. Static checks: python3 checks/check_addon.py.
 
 Optional generic alerts use the merchant account notification opt-in and Odoo mail, not a new notification service. Runtime tests are included in matjari_vouchers/tests; run the addon test tag on an isolated, configured Odoo database with compatible dependencies. Static CI alone does not establish runtime readiness.
+
+Proof images are private, limited JPEG/PNG attachments with revision history and an authorized API. No public attachment token or payment verification claim.
