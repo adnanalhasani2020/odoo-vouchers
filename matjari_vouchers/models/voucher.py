@@ -1,7 +1,12 @@
+import base64
+import binascii
 import hashlib
+import io
 import json
 import re
 from decimal import Decimal, InvalidOperation
+
+from PIL import Image, UnidentifiedImageError
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -297,6 +302,62 @@ class Voucher(models.Model):
         voucher._event(self.env.uid, side, action, reason)
         return voucher._summary()
 
+    @api.model
+    def _attach_proof(self, voucher_id, revision, data, company_id=None):
+        side, voucher = self._get(voucher_id, company_id, lock=True)
+        voucher._check_revision(revision)
+        if voucher.state != "pending" or side != voucher.proposer_side:
+            raise AccessError(_("Only the proposing side may add proof before review."))
+        self._require_active(voucher.account_id)
+        self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
+        if not isinstance(data, str) or not data or len(data) > 2796204:
+            raise ValidationError(_("Image proof must be at most 2 MiB."))
+        try:
+            raw = base64.b64decode(data, validate=True)
+        except (ValueError, binascii.Error):
+            raise ValidationError(_("Invalid image encoding."))
+        if not raw or len(raw) > 2 * 1024 * 1024:
+            raise ValidationError(_("Image proof must be at most 2 MiB."))
+        try:
+            with Image.open(io.BytesIO(raw)) as im:
+                if (im.format not in ("JPEG", "PNG") or im.width * im.height > 12000000
+                        or getattr(im, "is_animated", False)):
+                    raise ValidationError(_("Use a single JPEG or PNG image up to 12 megapixels."))
+                mime = "image/jpeg" if im.format == "JPEG" else "image/png"
+                im.verify()
+        except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError):
+            raise ValidationError(_("Invalid or unsupported image."))
+        proofs = self.env["matjari.voucher.proof"].sudo().with_context({})
+        digest = hashlib.sha256(raw).hexdigest()
+        domain = [("voucher_id", "=", voucher.id)]
+        if proofs.search_count(domain + [("sha256", "=", digest)]):
+            raise ValidationError(_("This proof was already attached."))
+        if proofs.search_count(domain) >= 3:
+            raise ValidationError(_("A request supports at most three proof images."))
+        proof = proofs.create({"voucher_id": voucher.id, "side": side, "actor_id": self.env.uid,
+                               "revision": voucher.revision + 1, "mime": mime, "size": len(raw),
+                               "sha256": digest, "data": base64.b64encode(raw)})
+        voucher.write({"revision": voucher.revision + 1})
+        voucher._event(self.env.uid, side, "attach_proof", str(proof.id))
+        return {"voucher": voucher._summary(), "proof": proof._metadata()}
+
+    @api.model
+    def _proofs(self, voucher_id, company_id=None):
+        _, voucher = self._get(voucher_id, company_id)
+        proofs = self.env["matjari.voucher.proof"].sudo().with_context({}).search(
+            [("voucher_id", "=", voucher.id)], order="id")
+        return {"rows": [p._metadata() for p in proofs]}
+
+    @api.model
+    def _proof_content(self, voucher_id, proof_id, company_id=None):
+        _, voucher = self._get(voucher_id, company_id)
+        proof = self.env["matjari.voucher.proof"].sudo().with_context({}, bin_size=False).search(
+            [("voucher_id", "=", voucher.id), ("id", "=", record_id(proof_id))], limit=1)
+        if not proof:
+            raise AccessError(_("Proof unavailable."))
+        data = proof.data
+        return dict(proof._metadata(), data=data.decode("ascii") if isinstance(data, bytes) else data)
+
     def _matches_payment(self, payment):
         self.ensure_one()
         if (not payment or not payment.move_id or payment.move_id.state != "posted"
@@ -357,3 +418,25 @@ class VoucherEvent(models.Model):
     revision = fields.Integer(required=True)
     reason = fields.Text()
     snapshot = fields.Text(required=True)
+
+
+class VoucherProof(models.Model):
+    _name = "matjari.voucher.proof"
+    _description = "Private voucher proof image"
+    _order = "id"
+
+    voucher_id = fields.Many2one("matjari.voucher.request", required=True, index=True, ondelete="restrict")
+    side = fields.Selection(SIDES, required=True)
+    actor_id = fields.Many2one("res.users", required=True, ondelete="restrict")
+    revision = fields.Integer(required=True)
+    mime = fields.Selection([("image/jpeg", "JPEG"), ("image/png", "PNG")], required=True)
+    size = fields.Integer(required=True)
+    sha256 = fields.Char(required=True)
+    # No public ir.attachment URL or token. Access only through scoped service.
+    data = fields.Binary(required=True, attachment=False)
+    _unique_digest = models.Constraint("UNIQUE(voucher_id, sha256)", "Duplicate proof.")
+
+    def _metadata(self):
+        self.ensure_one()
+        return {"id": self.id, "side": self.side, "revision": self.revision, "mime": self.mime,
+                "size": self.size, "sha256": self.sha256, "date": fields.Datetime.to_string(self.create_date)}
