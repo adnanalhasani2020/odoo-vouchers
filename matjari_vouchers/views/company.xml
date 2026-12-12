@@ -7,6 +7,7 @@
         <field name="arch" type="xml">
             <xpath expr="//page[@name='matjari_merchant_accounts']/group" position="inside">
                 <field name="matjari_voucher_posting_enabled"/>
+                <field name="matjari_voucher_reviewer_ids" widget="many2many_tags" options="{'no_create': True, 'no_open': True}"/>
             </xpath>
         </field>
     </record>

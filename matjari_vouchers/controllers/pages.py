@@ -31,10 +31,10 @@ class VoucherPages(http.Controller):
         user = request.env.user
         account_service = request.env["matjari.merchant.account"].with_context({})
         companies = []
-        if user._is_internal() and user.has_group("account.group_account_manager"):
+        if user._is_internal():
             for company in user.company_ids:
                 try:
-                    account_service._manager(company.id)
+                    self._service()._party_domain(company.id)
                 except AccessError:
                     continue
                 companies.append({"id": company.id, "name": company.name})

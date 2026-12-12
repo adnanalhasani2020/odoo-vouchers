@@ -6,6 +6,11 @@ from odoo.addons.matjari_merchant_accounts.models.merchant import record_id
 class Company(models.Model):
     _inherit = "res.company"
 
+    matjari_voucher_reviewer_ids = fields.Many2many(
+        "res.users", "matjari_voucher_company_reviewer_rel", "company_id", "user_id",
+        string="Voucher reviewers", groups="base.group_system",
+        help="Existing appointed merchant managers allowed to review vouchers, without accounting authority.")
+
     matjari_voucher_posting_enabled = fields.Boolean(
         string="Enable voucher payment posting",
         default=False, groups="base.group_system",
@@ -23,6 +28,7 @@ class VoucherPosting(models.Model):
         side, voucher = self._get(voucher_id, company_id, lock=lock)
         if side != "merchant":
             raise AccessError(_("Merchant accountant required."))
+        self._require_finance()
         if voucher.state != "accepted" or voucher.payment_id:
             raise ValidationError(_("Only an accepted, unlinked request can be posted."))
         if voucher.cancellation_state in ("pending", "agreed", "resolved"):

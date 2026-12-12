@@ -95,3 +95,19 @@ class VoucherRequests(http.Controller):
                           payment_date, method, reference="", note="", company_id=None):
         return self._service()._replace_cancelled(voucher_id, revision, request_key, currency_id,
                                                   amount, payment_date, method, reference, note, company_id)
+
+    @http.route("/vouchers/v1/settlement/options", type="jsonrpc", auth="user", methods=["POST"])
+    def settlement_options(self, voucher_id, company_id, before_id=None):
+        return self._service()._settlement_options(voucher_id, company_id, before_id)
+
+    @http.route("/vouchers/v1/settlement/confirm", type="jsonrpc", auth="user", methods=["POST"])
+    def settlement_confirm(self, voucher_id, revision, company_id, invoice_id, confirmed):
+        return self._service()._settle_invoice(voucher_id, revision, company_id, invoice_id, confirmed)
+
+    @http.route("/vouchers/v1/settlement/history", type="jsonrpc", auth="user", methods=["POST"])
+    def settlement_history(self, voucher_id, company_id=None):
+        return self._service()._settlement_history(voucher_id, company_id)
+
+    @http.route("/vouchers/v1/report", type="jsonrpc", auth="user", methods=["POST"])
+    def report(self, start_date, end_date, company_id=None, account_id=None):
+        return self._service()._activity_report(start_date, end_date, company_id, account_id)

@@ -77,9 +77,15 @@ class Voucher(models.Model):
         if company_id is None:
             return "customer", [("user_id", "=", service._customer().id)]
         company = service._manager(company_id)
+        if (not self.env.user.has_group("account.group_account_manager")
+                and self.env.uid not in company.matjari_voucher_reviewer_ids.ids):
+            raise AccessError(_("Authorized voucher reviewer required."))
+        return "merchant", [("company_id", "=", company.id)]
+
+    @api.model
+    def _require_finance(self):
         if not self.env.user.has_group("account.group_account_manager"):
             raise AccessError(_("Merchant accountant required."))
-        return "merchant", [("company_id", "=", company.id)]
 
     @api.model
     def _relationship(self, account_id, company_id, lock=False):
@@ -165,7 +171,8 @@ class Voucher(models.Model):
         if side == "customer":
             recipients = self.company_id.matjari_account_manager_ids.filtered(
                 lambda u: u.active and u._is_internal() and self.company_id in u.company_ids
-                and u.with_user(u).has_group("account.group_account_manager"))
+                and (u.with_user(u).has_group("account.group_account_manager")
+                     or u in self.company_id.matjari_voucher_reviewer_ids))
         else:
             recipients = self.customer_id.filtered("active")
         partners = recipients.filtered(lambda u: u.id != actor_id).partner_id
@@ -424,6 +431,7 @@ class Voucher(models.Model):
         side, voucher = self._get(voucher_id, company_id, lock=True)
         if side != "merchant":
             raise AccessError(_("Merchant accountant required."))
+        self._require_finance()
         voucher._check_revision(revision)
         if voucher.state != "accepted" or voucher.payment_id:
             raise ValidationError(_("Only an accepted, unlinked request can be linked."))

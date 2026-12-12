@@ -66,6 +66,7 @@ class VoucherCancellation(models.Model):
         voucher._check_revision(revision)
         if side != "merchant":
             raise AccessError(_("Merchant accountant required."))
+        self._require_finance()
         reason = clean_text(reason, 1000)
         if not reason or voucher.state != "accepted" or voucher.cancellation_state != "agreed" or not voucher.payment_id:
             raise ValidationError(_("Agreed linked cancellation and explanation required."))
