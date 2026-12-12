@@ -1,5 +1,6 @@
 import base64
 import io
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -182,14 +183,14 @@ class TestBusinessVouchers(TransactionCase):
         self.assertEqual(row["accounting_status"], "cancelled")
         self.assertEqual(row["own_payment_id"], outgoing.id)
 
-    def _invoice(self, company, other, inbound):
+    def _invoice(self, company, other, inbound, price=150):
         env = self.env["account.move"].with_context({}, allowed_company_ids=[company.id]).with_company(company).env
-        account = env["account.account"].create({
+        account = env["account.account"].search([("code", "=", "BVREV" if inbound else "BVEXP"), ("company_ids", "in", company.id)], limit=1) or env["account.account"].create({
             "name": "Business voucher invoice", "code": "BVREV" if inbound else "BVEXP",
             "account_type": "income" if inbound else "expense",
             "company_ids": [Command.set([company.id])],
         })
-        journal = env["account.journal"].create({
+        journal = env["account.journal"].search([("company_id", "=", company.id), ("code", "=", "BVI")], limit=1) or env["account.journal"].create({
             "name": "Business voucher invoices", "code": "BVI", "type": "sale" if inbound else "purchase",
             "company_id": company.id, "default_account_id": account.id,
         })
@@ -199,7 +200,7 @@ class TestBusinessVouchers(TransactionCase):
             "journal_id": journal.id, "invoice_date": fields.Date.today(),
             "currency_id": company.currency_id.id,
             "invoice_line_ids": [Command.create({"name": "Test", "quantity": 1,
-                "price_unit": 150, "account_id": account.id, "tax_ids": [Command.clear()]})],
+                "price_unit": price, "account_id": account.id, "tax_ids": [Command.clear()]})],
         })
         invoice.action_post()
         return invoice
@@ -271,3 +272,45 @@ class TestBusinessVouchers(TransactionCase):
             self.actor(self.c)._activity_report(self.a.id, day, day)
         with self.assertRaises(ValidationError):
             self.actor(self.a)._activity_report(self.a.id, "2020-01-01", day)
+
+    def test_batch_preview_confirmation_and_rollback(self):
+        row, outgoing, incoming = self._record_both()
+        rid = row["id"]
+        first = self._invoice(self.a, self.b, False, price=40)
+        second = self._invoice(self.a, self.b, False, price=90)
+        foreign = self._invoice(self.b, self.a, True, price=30)
+        actor = self.actor(self.a)
+        with self.assertRaises(AccessError):
+            actor._settlement_batch_preview(self.a.id, rid, [first.id, foreign.id])
+        with self.assertRaises(ValidationError):
+            actor._settlement_batch_preview(self.a.id, rid, [first.id, first.id])
+        plan = actor._settlement_batch_preview(self.a.id, rid, [first.id, second.id])
+        self.assertEqual([r["amount"] for r in plan["rows"]], [40, 60])
+        self.assertEqual(plan["remaining"], 0)
+        allocations = [{"invoice_id": r["invoice_id"], "amount": r["amount_text"]} for r in plan["rows"]]
+        wrong = [dict(r) for r in allocations]
+        wrong[1]["amount"] = "59"
+        with self.assertRaises(ValidationError):
+            actor._settlement_batch_confirm(self.a.id, rid, 3, wrong, True)
+        self.assertEqual(first.amount_residual, 40)
+        self.assertEqual(second.amount_residual, 90)
+        service_type = type(self.env["matjari.voucher.request"])
+        original = service_type._native_settle
+        def fail_second(service, voucher, line, invoice_id, expected_amount):
+            if invoice_id == second.id:
+                raise ValidationError("Simulated later reconciliation failure")
+            return original(service, voucher, line, invoice_id, expected_amount)
+        with patch.object(service_type, "_native_settle", fail_second):
+            with self.assertRaises(ValidationError):
+                actor._settlement_batch_confirm(self.a.id, rid, 3, allocations, True)
+        (first | second).invalidate_recordset()
+        self.assertEqual(first.amount_residual, 40)
+        self.assertEqual(second.amount_residual, 90)
+        self.assertEqual(actor._detail(self.a.id, rid)["revision"], 3)
+        result = actor._settlement_batch_confirm(self.a.id, rid, 3, allocations, True)
+        self.assertEqual(result["voucher"]["revision"], 4)
+        self.assertEqual(first.amount_residual, 0)
+        self.assertEqual(second.amount_residual, 30)
+        self.assertEqual(foreign.amount_residual, 30)
+        with self.assertRaises(ValidationError):
+            actor._settlement_batch_confirm(self.a.id, rid, 3, allocations, True)

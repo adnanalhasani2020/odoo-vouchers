@@ -49,3 +49,6 @@ Generic alerts reuse the existing merchant opt-in matjari_notify_accounts and na
 - /vouchers/business/report and /vouchers/business/report/csv: web report and UTF-8 CSV with formula-prefix protection. No native ledger duplicated.
 
 Runtime HTTP rendering, report rendering, notifications, proof authorization, multi-company accounting and real PostgreSQL tests remain required. Initial web interface uses English labels, ready for later translations. No APK or WhatsApp integration in this revision.
+
+### Batch settlement
+The business settlement/batch/preview and settlement/batch/confirm endpoints use the same native batch engine described in settlement.md, with company_id and request_id rather than voucher_id. Each side can settle up to 20 own eligible invoices or bills in the order supplied. Shared web selection and preview use the same engine. No invoice IDs or amounts enter shared audit events.

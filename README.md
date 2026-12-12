@@ -29,3 +29,5 @@ Optional bilateral business module matjari_vouchers_business shares native payme
 Business vouchers now support counterproposals, bilateral cancellation resolution via original native cancellations/reversals, and independent native customer invoice/vendor bill reconciliation. See docs/business.md. No direct payment cancellation from the adapter; no second accounting engine.
 
 Business voucher web inbox: /vouchers/business. Supports private image evidence using the common validator, opt-in generic Odoo notifications, native receipt report, activity report and Excel-compatible CSV. See docs/business.md; actual HTTP and mail delivery remain untested.
+
+Ordered batch settlement for up to twenty own invoices or bills, with shared preview/confirmation UI and atomic rollback, reuses native Odoo reconciliation. See docs/settlement.md.
