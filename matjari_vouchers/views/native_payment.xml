@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_account_payment_form_matjari_voucher" model="ir.ui.view">
+        <field name="name">account.payment.form.matjari.voucher</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <field name="matjari_has_voucher_request" invisible="1" groups="account.group_account_manager"/>
+                <button name="action_open_matjari_voucher" type="object" string="Voucher request"
+                        class="oe_stat_button" icon="fa-file-text-o"
+                        groups="account.group_account_manager" invisible="not matjari_has_voucher_request"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
