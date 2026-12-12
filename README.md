@@ -1,3 +1,7 @@
 # Matjari Vouchers | السندات
 
-Independent Odoo addon for payment-document requests and mutual review. Initial target Odoo 20.0. No Odoo core changes, duplicate accounting ledger, identity or merchant accounts. Development only until installation, concurrency and accounting tests pass.
+Independent Odoo 20.0 addon. Depends on the existing `matjari_merchant_accounts` and native `account`. Install the merchant runtime candidate (or a later compatible merged release), and its phone identity dependency. Add all addon repositories to addons_path.
+
+The workflow supports two parties, receipt/disbursement requests (from merchant perspective), counteroffers, consent, rejection, withdrawal, audit history, retry keys and exact matching to an existing native posted payment. No duplicated ledger, balance, identity or family model. Approval does not post money. A merchant accountant must independently verify the money and use Odoo's native payment workflow. A separate link action associates the existing payment. No automatic posting, bank transfer, invoice allocation or reversal.
+
+Development only. Do not use for live money until Odoo installation, role, multi-company, race and accounting lifecycle tests pass. API contract: docs/api.md. Static checks: python3 checks/check_addon.py.

@@ -1,0 +1,322 @@
+import hashlib
+import json
+import re
+from decimal import Decimal, InvalidOperation
+
+from odoo import api, fields, models, _
+from odoo.exceptions import AccessError, ValidationError
+from odoo.addons.matjari_merchant_accounts.models.merchant import record_id
+
+
+SIDES = [("customer", "Customer"), ("merchant", "Merchant")]
+KINDS = [("receipt", "Receipt"), ("disbursement", "Disbursement")]
+STATES = [("pending", "Pending review"), ("accepted", "Accepted"),
+          ("rejected", "Rejected"), ("withdrawn", "Withdrawn")]
+METHODS = [("cash", "Cash"), ("bank", "Bank transfer"), ("other", "Other")]
+
+
+def clean_text(value, limit):
+    if not isinstance(value, str) or len(value) > limit or "\x00" in value:
+        raise ValidationError(_("Invalid text."))
+    return value.strip()
+
+
+def positive_amount(value, rounding):
+    # Decimal string input avoids accepting NaN, booleans or binary float ambiguity.
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,6})?", value):
+        raise ValidationError(_("Use a positive decimal amount string."))
+    try:
+        amount = Decimal(value)
+        step = Decimal(str(rounding))
+        if amount <= 0 or step <= 0 or amount % step != 0:
+            raise ValidationError(_("Amount must match the currency rounding."))
+    except InvalidOperation:
+        raise ValidationError(_("Invalid amount."))
+    return format(amount.normalize(), "f")
+
+
+class Voucher(models.Model):
+    _name = "matjari.voucher.request"
+    _description = "Voucher request (not an accounting entry)"
+    _order = "id desc"
+
+    account_id = fields.Many2one("matjari.merchant.account", required=True, index=True, ondelete="restrict")
+    company_id = fields.Many2one(related="account_id.company_id", store=True, index=True)
+    customer_id = fields.Many2one(related="account_id.user_id", store=True, index=True)
+    origin = fields.Selection(SIDES, required=True)
+    proposer_side = fields.Selection(SIDES, required=True)
+    proposer_id = fields.Many2one("res.users", required=True, ondelete="restrict")
+    kind = fields.Selection(KINDS, required=True)
+    currency_id = fields.Many2one("res.currency", required=True, ondelete="restrict")
+    amount = fields.Monetary(required=True)
+    payment_date = fields.Date(required=True)
+    method = fields.Selection(METHODS, required=True)
+    reference = fields.Char()
+    note = fields.Text()
+    state = fields.Selection(STATES, required=True, default="pending", index=True)
+    revision = fields.Integer(default=1, required=True)
+    request_key = fields.Char(required=True, copy=False)
+    request_digest = fields.Char(required=True, copy=False)
+    partner_snapshot_id = fields.Many2one("res.partner", required=True, ondelete="restrict")
+    payment_id = fields.Many2one("account.payment", ondelete="restrict", copy=False, index=True)
+    _unique_retry = models.Constraint("UNIQUE(account_id, origin, request_key)", "Duplicate request key.")
+    _unique_payment = models.Constraint("UNIQUE(payment_id)", "Payment already linked to a voucher.")
+
+    @api.model
+    def _records(self):
+        return self.sudo().with_context({})
+
+    @api.model
+    def _party_domain(self, company_id):
+        service = self.env["matjari.merchant.account"].with_context({})
+        if company_id is None:
+            return "customer", [("user_id", "=", service._customer().id)]
+        company = service._manager(company_id)
+        if not self.env.user.has_group("account.group_account_manager"):
+            raise AccessError(_("Merchant accountant required."))
+        return "merchant", [("company_id", "=", company.id)]
+
+    @api.model
+    def _relationship(self, account_id, company_id, lock=False):
+        side, domain = self._party_domain(company_id)
+        account = self.env["matjari.merchant.account"].sudo().with_context({}).search(
+            domain + [("id", "=", record_id(account_id))], limit=1)
+        if not account or (side == "merchant" and account.user_id.id == self.env.uid):
+            raise AccessError(_("Relationship unavailable."))
+        if lock:
+            account._lock()
+        return side, account
+
+    @api.model
+    def _require_active(self, account):
+        active = self.env["matjari.merchant.account"].with_context({})._active_relationship(
+            account.user_id, account.company_id)
+        if active.id != account.id:
+            raise AccessError(_("Active verified relationship required."))
+
+    @api.model
+    def _values(self, kind, currency_id, amount, payment_date, method, reference="", note=""):
+        if kind not in dict(KINDS) or method not in dict(METHODS):
+            raise ValidationError(_("Invalid voucher type or method."))
+        currency = self.env["res.currency"].sudo().with_context({}).browse(record_id(currency_id)).exists()
+        if not currency or not currency.active:
+            raise ValidationError(_("Currency unavailable."))
+        if not isinstance(payment_date, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", payment_date):
+            raise ValidationError(_("Invalid payment date."))
+        try:
+            date = fields.Date.to_date(payment_date)
+        except (TypeError, ValueError):
+            raise ValidationError(_("Invalid payment date."))
+        if date > fields.Date.today():
+            raise ValidationError(_("Payment date cannot be in the future."))
+        canonical = positive_amount(amount, currency.rounding)
+        return {"kind": kind, "currency_id": currency.id, "amount": canonical,
+                "payment_date": payment_date, "method": method,
+                "reference": clean_text(reference, 120), "note": clean_text(note, 1000)}
+
+    def _payment_status(self):
+        self.ensure_one()
+        if not self.payment_id:
+            return "unlinked"
+        return "linked" if self._matches_payment(self.payment_id) else "needs_review"
+
+    def _summary(self):
+        self.ensure_one()
+        return {"id": self.id, "account_id": self.account_id.id, "company_id": self.company_id.id,
+                "merchant": self.company_id.name, "origin": self.origin, "proposer_side": self.proposer_side,
+                "kind": self.kind, "currency_id": self.currency_id.id, "currency": self.currency_id.name,
+                "amount": self.amount, "payment_date": fields.Date.to_string(self.payment_date),
+                "method": self.method, "reference": self.reference or "", "note": self.note or "",
+                "state": self.state, "revision": self.revision,
+                "payment_status": self._payment_status(), "payment_id": self.payment_id.id or None,
+                "created_at": fields.Datetime.to_string(self.create_date)}
+
+    def _event(self, actor_id, side, action, reason=""):
+        self.ensure_one()
+        snapshot = self._summary()
+        self.env["matjari.voucher.event"].sudo().with_context({}).create({
+            "voucher_id": self.id, "actor_id": actor_id, "actor_side": side,
+            "action": action, "revision": self.revision, "reason": reason,
+            "snapshot": json.dumps(snapshot, ensure_ascii=False, sort_keys=True)})
+
+    @api.model
+    def _submit(self, account_id, request_key, kind, currency_id, amount, payment_date,
+                method, reference="", note="", company_id=None):
+        side, account = self._relationship(account_id, company_id, lock=True)
+        if not isinstance(request_key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,80}", request_key):
+            raise ValidationError(_("Invalid retry key."))
+        values = self._values(kind, currency_id, amount, payment_date, method, reference, note)
+        digest = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
+        records = self._records()
+        existing = records.search([("account_id", "=", account.id), ("origin", "=", side),
+                                   ("request_key", "=", request_key)], limit=1)
+        if existing:
+            if existing.request_digest != digest:
+                raise ValidationError(_("Retry key already used for different data."))
+            return existing._summary()
+        self._require_active(account)
+        partner = account.partner_id
+        if not partner or not partner.active or partner.parent_id or partner.child_ids or partner.is_company:
+            raise AccessError(_("Unambiguous individual customer contact required."))
+        if self.env["res.users"].sudo().with_context({}).search_count(
+                [("partner_id", "=", partner.id)], limit=2) != 1:
+            raise AccessError(_("Shared customer contact is not supported."))
+        values["amount"] = float(values["amount"])
+        voucher = records.create(dict(values, account_id=account.id, origin=side,
+                                      proposer_side=side, proposer_id=self.env.uid,
+                                      request_key=request_key, request_digest=digest,
+                                      partner_snapshot_id=partner.id))
+        voucher._event(self.env.uid, side, "submit")
+        return voucher._summary()
+
+    @api.model
+    def _get(self, voucher_id, company_id=None, lock=False):
+        side, domain = self._party_domain(company_id)
+        voucher = self._records().search(
+            [("id", "=", record_id(voucher_id))] +
+            [("account_id." + key, op, value) for key, op, value in domain], limit=1)
+        if not voucher or (side == "merchant" and voucher.customer_id.id == self.env.uid):
+            raise AccessError(_("Voucher unavailable."))
+        if lock:
+            voucher.account_id._lock()
+            self.env.cr.execute("SELECT id FROM matjari_voucher_request WHERE id = %s FOR UPDATE", [voucher.id])
+            voucher.invalidate_recordset()
+        return side, voucher
+
+    @api.model
+    def _list_requests(self, company_id=None, account_id=None, state=None, before_id=None):
+        side, domain = self._party_domain(company_id)
+        domain = [("account_id." + key, op, value) for key, op, value in domain]
+        if side == "merchant":
+            domain.append(("customer_id", "!=", self.env.uid))
+        if account_id is not None:
+            domain.append(("account_id", "=", record_id(account_id)))
+        if state is not None:
+            if state not in dict(STATES):
+                raise ValidationError(_("Invalid state."))
+            domain.append(("state", "=", state))
+        if before_id is not None:
+            domain.append(("id", "<", record_id(before_id)))
+        records = self._records().search(domain, order="id desc", limit=51)
+        return {"rows": [r._summary() for r in records[:50]],
+                "next_before_id": records[49].id if len(records) > 50 else None}
+
+    @api.model
+    def _detail(self, voucher_id, company_id=None):
+        _, voucher = self._get(voucher_id, company_id)
+        return voucher._summary()
+
+    @api.model
+    def _history(self, voucher_id, company_id=None, before_id=None):
+        _, voucher = self._get(voucher_id, company_id)
+        domain = [("voucher_id", "=", voucher.id)]
+        if before_id is not None:
+            domain.append(("id", "<", record_id(before_id)))
+        events = self.env["matjari.voucher.event"].sudo().with_context({}).search(
+            domain, order="id desc", limit=51)
+        return {"rows": [{"id": e.id, "side": e.actor_side, "action": e.action,
+                          "revision": e.revision, "reason": e.reason or "",
+                          "date": fields.Datetime.to_string(e.create_date),
+                          "snapshot": json.loads(e.snapshot)} for e in events[:50]],
+                "next_before_id": events[49].id if len(events) > 50 else None}
+
+    def _check_revision(self, revision):
+        self.ensure_one()
+        if type(revision) is not int or revision != self.revision:
+            raise ValidationError(_("Request changed. Refresh before responding."))
+
+    @api.model
+    def _decide(self, voucher_id, revision, action, company_id=None, reason="", proposal=None):
+        side, voucher = self._get(voucher_id, company_id, lock=True)
+        voucher._check_revision(revision)
+        reason = clean_text(reason, 1000)
+        if voucher.state != "pending":
+            raise ValidationError(_("Request is no longer pending."))
+        if action == "withdraw":
+            if side != voucher.origin or proposal is not None:
+                raise AccessError(_("Only the initiating side can withdraw."))
+            updates = {"state": "withdrawn"}
+        else:
+            if side == voucher.proposer_side or self.env.uid == voucher.proposer_id.id:
+                raise AccessError(_("The other party must respond."))
+            if action == "accept":
+                self._require_active(voucher.account_id)
+                if voucher.account_id.partner_id != voucher.partner_snapshot_id or proposal is not None:
+                    raise ValidationError(_("Customer contact changed or invalid proposal."))
+                updates = {"state": "accepted"}
+            elif action == "reject":
+                if not reason or proposal is not None:
+                    raise ValidationError(_("Rejection reason required."))
+                updates = {"state": "rejected"}
+            elif action == "counter":
+                self._require_active(voucher.account_id)
+                if not reason or not isinstance(proposal, dict) or set(proposal) != {
+                        "currency_id", "amount", "payment_date", "method", "reference", "note"}:
+                    raise ValidationError(_("Complete counterproposal and reason required."))
+                updates = self._values(voucher.kind, **proposal)
+                updates["amount"] = float(updates["amount"])
+                updates.update(proposer_side=side, proposer_id=self.env.uid)
+            else:
+                raise ValidationError(_("Invalid action."))
+        updates["revision"] = voucher.revision + 1
+        voucher.write(updates)
+        voucher._event(self.env.uid, side, action, reason)
+        return voucher._summary()
+
+    def _matches_payment(self, payment):
+        self.ensure_one()
+        if (not payment or not payment.move_id or payment.move_id.state != "posted"
+                or payment.state not in ("paid", "reconciled")
+                or payment.company_id != self.company_id
+                or payment.move_id.company_id != self.company_id
+                or payment.partner_id != self.partner_snapshot_id
+                or self.account_id.partner_id != self.partner_snapshot_id
+                or payment.partner_type != "customer"
+                or payment.payment_type != ("inbound" if self.kind == "receipt" else "outbound")
+                or payment.currency_id != self.currency_id
+                or payment.date != self.payment_date
+                or self.currency_id.compare_amounts(payment.amount, self.amount) != 0
+                or payment.journal_id.type != ({"cash": "cash", "bank": "bank"}.get(self.method, payment.journal_id.type))):
+            return False
+        receivables = payment.move_id.line_ids.filtered(lambda l: l.account_id.account_type == "asset_receivable")
+        return bool(receivables and all(l.partner_id == self.partner_snapshot_id for l in receivables))
+
+    @api.model
+    def _link_payment(self, voucher_id, revision, payment_id, company_id):
+        side, voucher = self._get(voucher_id, company_id, lock=True)
+        if side != "merchant":
+            raise AccessError(_("Merchant accountant required."))
+        voucher._check_revision(revision)
+        if voucher.state != "accepted" or voucher.payment_id:
+            raise ValidationError(_("Only an accepted, unlinked request can be linked."))
+        # Read native payment under the real accountant, not with sudo.
+        payment = self.env["account.payment"].with_context({}).search([
+            ("id", "=", record_id(payment_id)), ("company_id", "=", voucher.company_id.id)], limit=1)
+        if not payment:
+            raise AccessError(_("Payment unavailable."))
+        self.env.cr.execute("SELECT id FROM account_payment WHERE id = %s FOR UPDATE", [payment.id])
+        payment.invalidate_recordset()
+        if payment.move_id:
+            self.env.cr.execute("SELECT id FROM account_move WHERE id = %s FOR UPDATE", [payment.move_id.id])
+            payment.move_id.invalidate_recordset()
+        if not voucher._matches_payment(payment.sudo().with_context({})):
+            raise ValidationError(_("Payment does not match the accepted request."))
+        if self._records().search_count([("payment_id", "=", payment.id)]):
+            raise ValidationError(_("Payment already linked."))
+        voucher.write({"payment_id": payment.id, "revision": voucher.revision + 1})
+        voucher._event(self.env.uid, side, "link_payment")
+        return voucher._summary()
+
+
+class VoucherEvent(models.Model):
+    _name = "matjari.voucher.event"
+    _description = "Voucher audit event"
+    _order = "id desc"
+
+    voucher_id = fields.Many2one("matjari.voucher.request", required=True, ondelete="restrict", index=True)
+    actor_id = fields.Many2one("res.users", required=True, ondelete="restrict")
+    actor_side = fields.Selection(SIDES, required=True)
+    action = fields.Char(required=True)
+    revision = fields.Integer(required=True)
+    reason = fields.Text()
+    snapshot = fields.Text(required=True)
