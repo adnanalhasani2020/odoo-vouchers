@@ -64,7 +64,8 @@ class VoucherPosting(models.Model):
         return {"rows": [{"id": p.id, "name": p.name or "", "state": p.state,
                           "already_linked": p.id in linked,
                           "matches": (voucher._matches_payment(p.sudo().with_context({}))
-                                      and not p.move_id.reversal_move_ids.filtered(lambda m: m.state != "cancel"))}
+                                      and not p.move_id.reversal_move_ids.filtered(lambda m: m.state != "cancel")
+                                      and (voucher.method != "bank" or bool(voucher.reference and p.payment_reference == voucher.reference)))}
                          for p in matched[:100]], "truncated": len(payments) > 100}
 
     @api.model
@@ -157,7 +158,7 @@ class VoucherPosting(models.Model):
             voucher._check_revision(revision)
             if voucher.state == "pending":
                 voucher.write({"state": "confirmed", "revision": voucher.revision + 1})
-                voucher._event(self.env.uid, "merchant", "approve_for_record")
+                voucher._event(self.env.uid, "merchant", "approve_for_record", notify=False)
             if payment_id is not None:
                 return self._record_existing_payment(voucher, target)
             return self._record_new_payment(voucher, target)

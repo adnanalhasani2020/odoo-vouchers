@@ -22,6 +22,24 @@ exec(compile(ast.Module(body=[node], type_ignores=[]), "validator", "exec"), ns)
 validate = ns["positive_amount"]
 
 
+class WorkflowContractTests(unittest.TestCase):
+    def test_only_one_financial_approval_route(self):
+        api = (ADDON / "controllers/api.py").read_text()
+        pages = (ADDON / "views/pages.xml").read_text()
+        self.assertIn('"/vouchers/v1/approval/confirm"', api)
+        for route in ("/vouchers/v1/post/options", "/vouchers/v1/post/candidates",
+                      "/vouchers/v1/post/confirm", "/vouchers/v1/link_payment"):
+            self.assertNotIn(route, api)
+        self.assertNotIn("Accept request only", pages)
+        self.assertNotIn('value="post"', pages)
+        self.assertNotIn('value="link"', pages)
+        model = (ADDON / "models/voucher.py").read_text()
+        self.assertIn("CHECK(state != 'accepted' OR payment_id IS NOT NULL)", model)
+        posting = (ADDON / "models/posting.py").read_text()
+        self.assertIn("payment.action_post()", posting)
+        self.assertIn("with self.env.cr.savepoint():", posting)
+
+
 class AmountTests(unittest.TestCase):
     def test_normalization(self):
         self.assertEqual(validate("100.00", 0.01), "100")

@@ -1,7 +1,7 @@
 # Settlement, reviewer roles and activity reports
 
 ## Authorization
-An existing merchant company manager with native accounting administrator rights retains all previous operations. The Settings administrator may additionally assign existing merchant managers as voucher reviewers through the company form. A reviewer must still pass the original merchant manager and company checks. Reviewers may create, accept, reject, counter, request/decide cancellation, view scoped requests/proofs/allocations and reports. They cannot post, link payment, resolve native cancellation, reverse, or settle invoices. No new direct model ACLs. Native accounting operations continue under actual accountant identity with one allowed company. Revoking original merchant appointment also revokes reviewer access.
+An existing merchant company manager with native accounting administrator rights retains all previous operations. The Settings administrator may additionally assign existing merchant managers as voucher reviewers through the company form. A reviewer must still pass the original merchant manager and company checks. Reviewers may create, reject, counter, request/decide cancellation, view scoped requests/proofs/allocations and reports. They cannot approve financially, post, link payment, resolve native cancellation, reverse, or settle invoices. No new direct model ACLs. Native accounting operations continue under actual accountant identity with one allowed company. Revoking original merchant appointment also revokes reviewer access.
 
 ## Settlement API
 All POST JSON-RPC /vouchers/v1:
@@ -12,7 +12,7 @@ All POST JSON-RPC /vouchers/v1:
 ## Reports and UI
 - report: start_date, end_date, optional company_id/account_id. ISO dates, max 367 inclusive days, grouped by native currency, kind and current request state. Amounts are requested amounts, not posted accounting balance, cash flow or revenue. No cross-currency sum.
 - /vouchers/report: date-filtered report.
-- /vouchers/view/<id>/finance: accountant workspace with native candidates, manual posting and invoice allocation forms. Every accounting write uses CSRF, explicit confirmation and service authorization.
+- /vouchers/view/<id>/finance: accountant workspace for invoice allocation forms. Financial approval, including native candidates and posting, is exclusively on the voucher review page. Every accounting write uses CSRF, explicit confirmation and service authorization.
 - Request detail displays current allocations and scoped proof upload/download. Native reversal/cancellation resolution and complex settlement remain native Odoo or authorized API operations.
 
 Runtime tests included, not yet executed on an Odoo server. Before production validate access, HTTP forms, concurrency, native reconciliation, cash basis/FX exclusions and actual role configuration.

@@ -157,14 +157,15 @@ class Voucher(models.Model):
                 "native_payment_number": (self.payment_id.name or None) if self.payment_id and self._payment_status() in ("linked", "cancelled", "reversed") else None,
                 "created_at": fields.Datetime.to_string(self.create_date)}
 
-    def _event(self, actor_id, side, action, reason=""):
+    def _event(self, actor_id, side, action, reason="", notify=True):
         self.ensure_one()
         snapshot = self._summary()
         self.env["matjari.voucher.event"].sudo().with_context({}).create({
             "voucher_id": self.id, "actor_id": actor_id, "actor_side": side,
             "action": action, "revision": self.revision, "reason": reason,
             "snapshot": json.dumps(snapshot, ensure_ascii=False, sort_keys=True)})
-        self._notify_parties(actor_id, side)
+        if notify:
+            self._notify_parties(actor_id, side)
 
     def _notify_parties(self, actor_id, side):
         self.ensure_one()
@@ -453,6 +454,8 @@ class Voucher(models.Model):
         if payment.move_id:
             self.env.cr.execute("SELECT id FROM account_move WHERE id = %s FOR UPDATE", [payment.move_id.id])
             payment.move_id.invalidate_recordset()
+        if (voucher.method == "bank" and (not voucher.reference or payment.payment_reference != voucher.reference)):
+            raise ValidationError(_("Bank reference does not match the request."))
         if (not voucher._matches_payment(payment.sudo().with_context({}))
                 or payment.move_id.reversal_move_ids.filtered(lambda m: m.state != "cancel")):
             raise ValidationError(_("Payment does not match the accepted request."))

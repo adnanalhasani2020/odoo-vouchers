@@ -2,7 +2,7 @@
 
 Independent Odoo 20.0 addon. Depends on the existing `matjari_merchant_accounts` and native `account`. Install the merchant runtime candidate (or a later compatible merged release), and its phone identity dependency. Add all addon repositories to addons_path.
 
-The workflow supports two parties, receipt/disbursement requests (from merchant perspective), counteroffers, consent, rejection, withdrawal, audit history, retry keys and exact matching to an existing native posted payment. No duplicated ledger, balance, identity or family model. Approval does not post money. A merchant accountant must independently verify the money and use Odoo's native payment workflow. A separate link action associates the existing payment, or the accountant can explicitly confirm native posting after checking candidates. Explicit accountant-controlled native posting is available as a development path; no automatic posting on acceptance, bank transfer, invoice allocation or reversal.
+The workflow supports two parties, receipt/disbursement requests, counteroffers, rejection, withdrawal, audit history and native accounting approval. Merchant approval creates and posts an original account.payment or links a verified existing native payment in the same transaction. A request is never marked accepted without a native payment link. Customer confirmation of merchant proposals is a separate awaiting-accounting state. No duplicate ledger, identity or balances; no bank transmission.
 
 Development only. Do not use for live money until Odoo installation, role, multi-company, race and accounting lifecycle tests pass. API contract: docs/api.md. Static checks: python3 checks/check_addon.py.
 
@@ -18,4 +18,6 @@ Validated native reversal linking, restricted cash-only native reversal and link
 
 Scoped reviewer roles, activity reports, native invoice reconciliation and web accounting workspace: docs/settlement.md. No extra ledger. Simple company-currency receipts only for direct settlement; finance writes remain off by default. Web proof upload and accounting forms are implemented but untested on a running server.
 
-Single-step accountant approval is implemented: approve and create native account.payment (including native action_post), or approve and link an existing payment, atomically. No duplicate payment model. See docs/posting.md. The company pilot gate still defaults off and runtime tests remain required.
+Single-step accountant approval is the only financial approval path: approve and create native account.payment (including native action_post), or approve and link an existing payment, atomically. No duplicate payment model. See docs/posting.md. The company pilot gate still defaults off and runtime tests remain required.
+
+Version 20.0.1.3.0 removes previous separate posting/link routes and consent-only merchant approval; an upgrade migration retains historical requests without payment as awaiting accounting. Runtime migration testing is still required.

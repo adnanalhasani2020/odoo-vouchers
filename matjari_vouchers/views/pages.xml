@@ -46,6 +46,7 @@
             <div class="card">
                 <div>Total: <strong t-out="counts['total']"/></div>
                 <div>Awaiting your review: <strong t-out="counts['awaiting_my_review']"/></div>
+                <div>Awaiting accounting: <strong t-out="counts['awaiting_accounting']"/></div>
                 <div>Cancellation decisions: <strong t-out="counts['awaiting_my_cancellation_decision']"/></div>
             </div>
             <form action="/vouchers/inbox" method="get" class="fields">
@@ -109,7 +110,7 @@
                     <dt>Note</dt><dd class="note" t-out="row['note']"/>
                     <dt t-if="row['cancellation_reason']">Cancellation reason</dt><dd t-if="row['cancellation_reason']" class="note" t-out="row['cancellation_reason']"/>
                 </dl>
-                <p>Approval is not confirmation that money was transferred.</p>
+                <p>Approved means recorded in Odoo; it is not independent bank confirmation.</p>
                 <a t-attf-href="/vouchers/view/#{row['id']}/pdf?company_id=#{cid}">Download request PDF</a>
             </div>
             <div class="card" t-if="approval is not None">
