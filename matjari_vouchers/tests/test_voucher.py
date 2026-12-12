@@ -264,6 +264,12 @@ class TestVoucherWorkflow(TransactionCase):
         original = self.client._detail(row["id"])
         self.assertEqual(original["replacement_id"], replacement["id"])
         self.assertEqual(original["amount"], 100)
+        retry = self.client._replace_cancelled(row["id"], 4, "voucher-replacement-001",
+            self.company.currency_id.id, "200", self.values["payment_date"], "cash")
+        self.assertEqual(retry["id"], replacement["id"])
+        with self.assertRaises(ValidationError):
+            self.client._replace_cancelled(row["id"], 4, "voucher-replacement-001",
+                self.company.currency_id.id, "201", self.values["payment_date"], "cash")
         with self.assertRaises(ValidationError):
             self.client._replace_cancelled(
                 row["id"], original["revision"], "voucher-replacement-002",
@@ -420,8 +426,11 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertIn("/vouchers/view/%s" % row["id"], action["url"])
         with self.assertRaises(AccessError):
             payment.with_user(self.stranger).action_open_matjari_voucher()
+        retry = self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=line.id)
+        self.assertEqual(retry["payment_id"], payment.id)
+        self.assertEqual(retry["revision"], result["revision"])
         with self.assertRaises(ValidationError):
-            self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=line.id)
+            self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=2147483647)
 
     def test_approve_links_existing_native_payment_without_duplication(self):
         line = self._cash_method()

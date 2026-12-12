@@ -440,13 +440,20 @@ class Voucher(models.Model):
                 or payment.partner_type != partner_type
                 or payment.payment_type != ("inbound" if voucher.kind == "receipt" else "outbound")
                 or payment.currency_id != voucher.currency_id
+                or payment.move_id.origin_payment_id != payment
+                or payment.move_id.date != voucher.payment_date
+                or (voucher.method == "bank" and (not voucher.reference or payment.payment_reference != voucher.reference))
                 or payment.date != voucher.payment_date
                 or voucher.currency_id.compare_amounts(payment.amount, voucher.amount) != 0
                 or payment.journal_id.type != ({"cash": "cash", "bank": "bank"}.get(voucher.method, payment.journal_id.type))):
             return False
         account_type = "asset_receivable" if partner_type == "customer" else "liability_payable"
         receivables = payment.move_id.line_ids.filtered(lambda l: l.account_id.account_type == account_type)
-        return bool(receivables and all(l.partner_id == voucher.partner_snapshot_id for l in receivables))
+        sign = -1 if voucher.kind == "receipt" else 1
+        return bool(receivables and all(l.partner_id == voucher.partner_snapshot_id
+                    and l.currency_id == voucher.currency_id for l in receivables)
+                    and voucher.currency_id.compare_amounts(
+                        sign * sum(receivables.mapped("amount_currency")), voucher.amount) == 0)
 
     @api.model
     def _record_existing_payment(self, voucher, payment_id):

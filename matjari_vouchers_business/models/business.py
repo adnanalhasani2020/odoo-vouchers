@@ -304,7 +304,16 @@ class BusinessVoucher(models.Model):
     def _approve_and_record(self, company_id, request_id, revision, confirmed, method_line_id=None, payment_id=None):
         if confirmed is not True or (method_line_id is None) == (payment_id is None):
             raise ValidationError(_("Confirm actual payment and choose exactly one native payment or journal method."))
+        target = record_id(payment_id if payment_id is not None else method_line_id)
         with self.env.cr.savepoint():
+            company, row = self._get(company_id, request_id, lock=True)
+            own = row._side(company)
+            if (row.state in ("recipient_recorded", "accepted") and own._payment_status() == "linked"
+                    and own.actor_id.id == self.env.uid and type(revision) is int
+                    and own.approval_source_revision == revision
+                    and ((payment_id is not None and own.approval_existing_payment_id.id == target)
+                         or (method_line_id is not None and own.approval_method_line_id.id == target))):
+                return row._summary(company)
             company, row, own = self._record_context(company_id, request_id, lock=True)
             row._check_revision(revision)
             service = self.env["matjari.voucher.request"].with_context({})
@@ -312,7 +321,10 @@ class BusinessVoucher(models.Model):
                 payment = service._get_matching_native_payment(own, payment_id)
             else:
                 payment = service._create_native_payment(own, method_line_id, "Matjari business voucher %s" % row.id)
-            own.write({"payment_id": payment.id, "actor_id": self.env.uid, "recorded_at": fields.Datetime.now()})
+            own.write({"payment_id": payment.id, "actor_id": self.env.uid, "recorded_at": fields.Datetime.now(),
+                       "approval_source_revision": revision,
+                       "approval_method_line_id": target if method_line_id is not None else False,
+                       "approval_existing_payment_id": target if payment_id is not None else False})
             state = "accepted" if row.state == "recipient_recorded" else "recipient_recorded"
             row.write({"state": state, "revision": row.revision + 1})
             row._event(company, self.env.uid, "record")
@@ -336,6 +348,9 @@ class BusinessVoucherSide(models.Model):
     payment_id = fields.Many2one("account.payment", ondelete="restrict", copy=False, index=True)
     actor_id = fields.Many2one("res.users", ondelete="restrict", copy=False)
     recorded_at = fields.Datetime(copy=False)
+    approval_source_revision = fields.Integer(copy=False)
+    approval_method_line_id = fields.Many2one("account.payment.method.line", ondelete="restrict", copy=False)
+    approval_existing_payment_id = fields.Many2one("account.payment", ondelete="restrict", copy=False)
     _unique_side = models.Constraint("UNIQUE(request_id, company_id)", "Duplicate company side.")
     _unique_payment = models.Constraint("UNIQUE(payment_id)", "Native payment already linked.")
 

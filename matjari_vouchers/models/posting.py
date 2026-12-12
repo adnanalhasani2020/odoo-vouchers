@@ -22,6 +22,9 @@ class VoucherPosting(models.Model):
 
     posting_actor_id = fields.Many2one("res.users", ondelete="restrict", copy=False)
     posted_at = fields.Datetime(copy=False)
+    approval_source_revision = fields.Integer(copy=False)
+    approval_method_line_id = fields.Many2one("account.payment.method.line", ondelete="restrict", copy=False)
+    approval_existing_payment_id = fields.Many2one("account.payment", ondelete="restrict", copy=False)
 
     @api.model
     def _native_env(self, voucher):
@@ -160,11 +163,26 @@ class VoucherPosting(models.Model):
         # Roll back consent, events, mail, payment and move together even if a
         # server-side caller catches a validation error.
         with self.env.cr.savepoint():
+            side, voucher = self._get(voucher_id, company_id, lock=True)
+            if side != "merchant":
+                raise AccessError(_("Merchant accountant required."))
+            self._require_finance()
+            if (voucher.state == "accepted" and voucher._payment_status() == "linked"
+                    and voucher.posting_actor_id.id == self.env.uid
+                    and type(revision) is int and voucher.approval_source_revision == revision
+                    and ((payment_id is not None and voucher.approval_existing_payment_id.id == target)
+                         or (method_line_id is not None and voucher.approval_method_line_id.id == target))):
+                return voucher._summary()
             voucher = self._approval_request(voucher_id, company_id, lock=True)
             voucher._check_revision(revision)
             if voucher.state == "pending":
                 voucher.write({"state": "confirmed", "revision": voucher.revision + 1})
                 voucher._event(self.env.uid, "merchant", "approve_for_record", notify=False)
             if payment_id is not None:
-                return self._record_existing_payment(voucher, target)
-            return self._record_new_payment(voucher, target)
+                self._record_existing_payment(voucher, target)
+            else:
+                self._record_new_payment(voucher, target)
+            voucher.write({"approval_source_revision": revision, "posting_actor_id": self.env.uid,
+                           "approval_method_line_id": target if method_line_id is not None else False,
+                           "approval_existing_payment_id": target if payment_id is not None else False})
+            return voucher._summary()
