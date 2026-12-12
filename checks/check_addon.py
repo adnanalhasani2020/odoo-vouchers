@@ -82,6 +82,23 @@ class BusinessContractTests(unittest.TestCase):
         settlement = (addon / "models/settlement.py").read_text()
         self.assertIn("._native_settle(", settlement)
         self.assertNotIn(".reconcile(", settlement)
+        proof = (addon / "models/proof.py").read_text()
+        self.assertIn("validate_proof_image(data)", proof)
+        self.assertIn("attachment=False", proof)
+        self.assertIn("UNIQUE(request_id, sha256)", proof)
+        pages = (addon / "controllers/pages.py").read_text()
+        self.assertIn("account.action_report_payment_receipt", pages)
+        self.assertIn("private, no-store", pages)
+        self.assertNotIn(".sudo(", pages)
+        for node in ast.walk(ast.parse(pages)):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "route":
+                keywords = {kw.arg: kw.value for kw in node.keywords}
+                self.assertEqual(ast.literal_eval(keywords["auth"]), "user")
+                if "POST" in ast.literal_eval(keywords["methods"]):
+                    self.assertIs(ast.literal_eval(keywords["csrf"]), True)
+        notifications = (addon / "models/notifications.py").read_text()
+        self.assertIn("matjari_notify_accounts", notifications)
+        self.assertIn(".message_notify(", notifications)
 
 
 class AmountTests(unittest.TestCase):

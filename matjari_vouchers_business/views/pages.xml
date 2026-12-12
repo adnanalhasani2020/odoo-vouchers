@@ -2,7 +2,7 @@
 <odoo>
     <template id="business_entry" inherit_id="matjari_vouchers.voucher_home">
         <xpath expr="//h1" position="after">
-            <p><a href="/vouchers/business">Business vouchers</a></p>
+            <p t-if="companies and request.env.user.has_group('account.group_account_manager')"><a href="/vouchers/business">Business vouchers</a></p>
         </xpath>
     </template>
     <template id="business_home">

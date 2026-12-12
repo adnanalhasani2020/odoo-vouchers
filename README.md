@@ -27,3 +27,5 @@ Optional family-sale integration: install matjari_vouchers_family to read owner-
 Optional bilateral business module matjari_vouchers_business shares native payment matching/creation with the base voucher addon. Two authorized accountants record their own companies' native payments; no cross-company accounting writes or duplicate ledger. Same-database, same-currency pilot with reciprocal company allowlists. See docs/business.md for limitations and runtime tests.
 
 Business vouchers now support counterproposals, bilateral cancellation resolution via original native cancellations/reversals, and independent native customer invoice/vendor bill reconciliation. See docs/business.md. No direct payment cancellation from the adapter; no second accounting engine.
+
+Business voucher web inbox: /vouchers/business. Supports private image evidence using the common validator, opt-in generic Odoo notifications, native receipt report, activity report and Excel-compatible CSV. See docs/business.md; actual HTTP and mail delivery remain untested.

@@ -17,6 +17,8 @@ class BusinessProofService(models.Model):
             raise AccessError(_("Only the current proposing company may attach proof before recording."))
         other = row.payee_id if company == row.payer_id else row.payer_id
         self._allowed_pair(company, other)
+        self._lock_pair(company, other)
+        self._allowed_pair(company, other)
         raw, mime, digest = validate_proof_image(data)
         proofs = self.env["matjari.business.voucher.proof"].sudo().with_context({})
         domain = [("request_id", "=", row.id)]

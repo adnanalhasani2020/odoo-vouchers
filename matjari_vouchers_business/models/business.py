@@ -193,18 +193,23 @@ class BusinessVoucher(models.Model):
         own = self._side(company)
         other = self.side_ids - own
         own_status, other_status = own._payment_status(), other._payment_status()
+        # The shared request is sudo-scoped, but native payment IDs and numbers
+        # must still obey the actual accountant\'s native read permissions.
+        service = self.env["matjari.voucher.request"].sudo(False).with_context({})
+        visible = service._native_env(own)["account.payment"].search([
+            ("id", "=", own.payment_id.id), ("company_id", "=", company.id)], limit=1) if own.payment_id else None
         return {"id": self.id, "payer_id": self.payer_id.id, "payer": self.payer_id.name,
                 "payee_id": self.payee_id.id, "payee": self.payee_id.name,
                 "origin_id": self.origin_id.id, "proposer_id": self._proposer().id, "state": self.state, "revision": self.revision,
                 "amount": self.amount, "currency_id": self.currency_id.id, "currency": self.currency_id.name,
                 "payment_date": fields.Date.to_string(self.payment_date), "method": self.method,
                 "reference": self.reference or "", "note": self.note or "",
-                "own_kind": own.kind, "own_payment_id": own.payment_id.id or None,
+                "own_kind": own.kind, "own_payment_id": visible.id if visible else None,
                 "own_payment_status": own_status,
                 "other_payment_status": other_status,
                 "accounting_status": "needs_review" if "needs_review" in (own_status, other_status) else (
                     "both_recorded" if own_status == other_status == "linked" else "incomplete"),
-                "own_payment_number": own.payment_id.name if own_status == "linked" else None}
+                "own_payment_number": visible.name if visible and own_status == "linked" else None}
 
     @api.model
     def _detail(self, company_id, request_id):

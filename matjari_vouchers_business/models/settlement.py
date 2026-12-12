@@ -11,6 +11,9 @@ class BusinessVoucherSettlement(models.Model):
         own = row._side(company)
         other = row.payee_id if company == row.payer_id else row.payer_id
         self._allowed_pair(company, other)
+        if lock:
+            self._lock_pair(company, other)
+            self._allowed_pair(company, other)
         if (row.state != "accepted" or row.cancellation_state in ("pending", "agreed", "resolved")
                 or any(s._payment_status() != "linked" for s in row.side_ids)):
             raise ValidationError(_("Both native payments must be recorded and valid."))

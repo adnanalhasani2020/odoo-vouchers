@@ -14,7 +14,7 @@ Routes authenticated JSON-RPC POST under /vouchers/v1/business:
 - approval/options: company_id, request_id. Only the current authorized recording side; returns eligible native journals and existing candidates.
 - approval/confirm: company_id, request_id, revision, confirmed=true, exactly one of method_line_id or payment_id. Uses the existing native payment matching and creation service. New posting requires company pilot flag. Never creates another payment when linking. Checks shared claims with base voucher addon; each native business payment has a unique link. Locks request and company-pair version rows; duplicate checks remain conservative and do not cover unrelated external native writers.
 
-No direct model ACLs. No cross-company native sudo for payments. No automatic accounting cancellation, proof attachment, refund, FX, inter-database routing or payment initiation. A recorded mismatch is visible as needs_review and requires native accounting review. No public production use before runtime tests, multi-company record rules, contact mapping, lock behavior, configuration revocation and reconciliation validation. Base and business model links are distinct by company-contact vs individual-contact policy; cross-model link checks also apply. Full test mode installs this optional module alongside the family integration.
+No direct model ACLs. No cross-company native sudo for payments. No automatic accounting cancellation, refund, FX, inter-database routing or payment initiation. A recorded mismatch is visible as needs_review and requires native accounting review. No public production use before runtime tests, multi-company record rules, contact mapping, lock behavior, configuration revocation and reconciliation validation. Base and business model links are distinct by company-contact vs individual-contact policy; cross-model link checks also apply. Full test mode installs this optional module alongside the family integration.
 
 ## Corrections and cancellation
 
@@ -33,3 +33,19 @@ Both native payments must be valid, both companies still authorized, no unresolv
 - settlement/history: company_id, request_id. Current own authorized invoice allocations and remaining amount.
 
 Runtime tests cover counterproposal, independent cancellation and vendor/customer reconciliation. Real Odoo installation and testing remain mandatory.
+
+## Mobile web, evidence and reports
+
+Open /vouchers/business to select an authorized company. The mobile-friendly pages use the existing voucher layout and service methods; create, approve and record/link, counter, reject, withdraw, cancellation, native correction resolution, settlement and proof upload use authenticated CSRF-protected forms with revision checks. The own native receipt uses account.action_report_payment_receipt and current actor's native payment access. No other company's payment ID or PDF is provided. Historical or revoked scopes may remain readable under current company authorization; new posting requires reciprocal authorization.
+
+Evidence routes under /vouchers/v1/business:
+- proof/add: company_id, request_id, revision, data (strict Base64). Current proposing company only while pending, reciprocal authorization. Shared validator: JPEG/PNG, max 2 MiB, 12 MP, one frame. At most three immutable images, unique SHA-256 per request. Added revision retained after counterproposal.
+- proof/list: company_id, request_id.
+- proof/content: company_id, request_id, proof_id. Scoped to both participating companies; no raw ORM ACL/public token. Native image bytes are retained and deliberately shared with counterparty, not independently verified payment proof.
+
+Generic alerts reuse the existing merchant opt-in matjari_notify_accounts and native Odoo mail. Only active appointed accounting managers of the opposite company are notified, no amounts/references in mail. No notifications on private invoice allocation. Actual delivery depends on server mail configuration. No external messaging provider or scheduled reminder yet.
+
+- report: company_id, start_date, end_date, optional counterparty_id. Max 367 inclusive days, scoped aggregates by counterparty, currency, direction and current request state, not actual cash flow or balances.
+- /vouchers/business/report and /vouchers/business/report/csv: web report and UTF-8 CSV with formula-prefix protection. No native ledger duplicated.
+
+Runtime HTTP rendering, report rendering, notifications, proof authorization, multi-company accounting and real PostgreSQL tests remain required. Initial web interface uses English labels, ready for later translations. No APK or WhatsApp integration in this revision.
