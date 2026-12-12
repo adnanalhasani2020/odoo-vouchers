@@ -61,6 +61,8 @@ class VoucherPages(http.Controller):
         service = self._service()
         side, voucher = service._get(voucher_id, cid)
         return self._page("voucher_detail", {"row": voucher._summary(), "side": side, "cid": cid or "",
+                          "finance": side == "merchant" and request.env.user.has_group("account.group_account_manager"),
+                          "allocations": service._settlement_history(voucher_id, cid),
                           "history": service._history(voucher_id, cid)["rows"],
                           "proofs": service._proofs(voucher_id, cid)["rows"]})
 
@@ -100,6 +102,7 @@ class VoucherPages(http.Controller):
         cid = optional_id(company_id)
         aid = optional_id(account_id)
         service = self._service()
+        service._party_domain(cid)
         if aid is None:
             accounts = request.env["matjari.merchant.account"].with_context({})._list(
                 company_id=cid, before_id=optional_id(before_id), state="active")
@@ -148,3 +151,66 @@ class VoucherPages(http.Controller):
             ("Content-Type", proof["mime"]), ("Cache-Control", "private, no-store"),
             ("X-Content-Type-Options", "nosniff"),
             ("Content-Disposition", 'attachment; filename="proof-%s.%s"' % (proof_id, extension))])
+
+    @http.route("/vouchers/view/<int:voucher_id>/proof/add", type="http", auth="user", methods=["POST"], csrf=True)
+    def proof_add(self, voucher_id, revision, company_id=None, **kwargs):
+        cid = optional_id(company_id)
+        upload = request.httprequest.files.get("proof")
+        if not upload:
+            raise ValidationError("Choose a proof image.")
+        raw = upload.stream.read(2 * 1024 * 1024 + 1)
+        if len(raw) > 2 * 1024 * 1024:
+            raise ValidationError("Image proof must be at most 2 MiB.")
+        self._service()._attach_proof(voucher_id, optional_id(revision), base64.b64encode(raw).decode("ascii"), cid)
+        return request.redirect("/vouchers/view/%s?company_id=%s" % (voucher_id, cid or ""), code=303)
+
+    @http.route("/vouchers/report", type="http", auth="user", methods=["GET"])
+    def activity_report(self, company_id=None, start_date=None, end_date=None, **kwargs):
+        cid = optional_id(company_id)
+        today = fields.Date.today()
+        start_date = start_date or today.replace(day=1).isoformat()
+        end_date = end_date or today.isoformat()
+        report = self._service()._activity_report(start_date, end_date, cid)
+        return self._page("voucher_activity_report", {"report": report, "cid": cid or ""})
+
+    @http.route("/vouchers/view/<int:voucher_id>/finance", type="http", auth="user", methods=["GET"])
+    def finance(self, voucher_id, company_id=None, before_id=None, **kwargs):
+        cid = optional_id(company_id)
+        service = self._service()
+        side, voucher = service._get(voucher_id, cid)
+        if side != "merchant":
+            raise AccessError("Merchant accountant required.")
+        service._require_finance()
+        row = voucher._summary()
+        options, candidates, settlement = None, None, None
+        if row["state"] == "accepted" and row["cancellation_state"] not in ("pending", "agreed", "resolved"):
+            if row["payment_status"] == "unlinked":
+                options = service._posting_options(voucher_id, cid)
+                candidates = service._payment_candidates(voucher_id, cid)
+            elif row["payment_status"] == "linked" and row["kind"] == "receipt":
+                try:
+                    settlement = service._settlement_options(voucher_id, cid, optional_id(before_id))
+                except ValidationError:
+                    # Complex reconciliations belong in native accounting.
+                    settlement = None
+        return self._page("voucher_finance", {"row": row, "cid": cid, "options": options,
+                                               "candidates": candidates, "settlement": settlement})
+
+    @http.route("/vouchers/view/<int:voucher_id>/finance", type="http", auth="user", methods=["POST"], csrf=True)
+    def finance_submit(self, voucher_id, revision, operation, company_id=None,
+                       target_id=None, confirmed=None, **kwargs):
+        cid = optional_id(company_id)
+        rev = optional_id(revision)
+        target = optional_id(target_id)
+        if confirmed != "yes":
+            raise ValidationError("Explicit accounting confirmation required.")
+        service = self._service()
+        if operation == "post":
+            service._post_payment(voucher_id, rev, cid, target, True)
+        elif operation == "link":
+            service._link_payment(voucher_id, rev, target, cid)
+        elif operation == "settle":
+            service._settle_invoice(voucher_id, rev, cid, target, True)
+        else:
+            raise ValidationError("Unsupported accounting operation.")
+        return request.redirect("/vouchers/view/%s/finance?company_id=%s" % (voucher_id, cid or ""), code=303)
