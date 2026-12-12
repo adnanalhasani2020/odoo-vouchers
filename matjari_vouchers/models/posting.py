@@ -16,7 +16,7 @@ class VoucherPosting(models.Model):
             raise AccessError(_("Merchant accountant required."))
         if voucher.state != "accepted" or voucher.payment_id:
             raise ValidationError(_("Only an accepted, unlinked request can be posted."))
-        if voucher.cancellation_state == "pending":
+        if voucher.cancellation_state in ("pending", "agreed", "resolved"):
             raise ValidationError(_("Resolve the cancellation request first."))
         self._require_active(voucher.account_id)
         self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
@@ -76,7 +76,8 @@ class VoucherPosting(models.Model):
             raise ValidationError(_("Explicit confirmation of actual payment is required."))
         voucher = self._posting_request(voucher_id, company_id, lock=True)
         voucher._check_revision(revision)
-        line = self._eligible_lines(voucher).filtered(lambda l: l.id == record_id(method_line_id))
+        method_line_id = record_id(method_line_id)
+        line = self._eligible_lines(voucher).filtered(lambda l: l.id == method_line_id)
         if not line:
             raise ValidationError(_("Select an eligible manual payment method with a configured account."))
         if voucher.method == "bank" and not voucher.reference:
