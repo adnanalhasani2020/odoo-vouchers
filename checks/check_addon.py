@@ -10,7 +10,7 @@ ADDON = ROOT / "matjari_vouchers"
 for path in ADDON.rglob("*.py"):
     ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 manifest = ast.literal_eval((ADDON / "__manifest__.py").read_text())
-assert set(manifest["depends"]) == {"matjari_merchant_accounts", "account"}
+assert set(manifest["depends"]) == {"matjari_merchant_accounts", "account", "web"}
 for rel in manifest["data"]:
     ET.parse(ADDON / rel)
 tree = ast.parse((ADDON / "models/voucher.py").read_text())
