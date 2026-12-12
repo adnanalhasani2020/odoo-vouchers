@@ -79,8 +79,9 @@ class VoucherCancellation(models.Model):
             raise ValidationError(_("Native canceled accounting entry must be retained."))
         self.env.cr.execute("SELECT id FROM account_move WHERE id = %s FOR UPDATE", [payment.move_id.id])
         payment.move_id.invalidate_recordset()
-        if payment.state != "canceled" or payment.move_id.state != "cancel":
-            raise ValidationError(_("Resolve the payment through native Odoo cancellation first. Reversal entries are not supported yet."))
+        if (payment.state != "canceled" or payment.move_id.state != "cancel"
+                or payment.move_id.reversal_move_ids.filtered(lambda m: m.state != "cancel")):
+            raise ValidationError(_("Resolve the payment through native Odoo cancellation first. Use the separate reversal workflow for reversed entries."))
         voucher.write({"state": "cancelled", "cancellation_state": "resolved",
                        "revision": voucher.revision + 1})
         voucher._event(self.env.uid, side, "cancel_resolve", reason)
