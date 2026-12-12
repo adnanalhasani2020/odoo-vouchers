@@ -1,9 +1,10 @@
+from unittest.mock import patch
 import base64
 import io
 
 from PIL import Image
 
-from odoo import Command, fields
+from odoo import Command, fields, SUPERUSER_ID
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
@@ -479,3 +480,37 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertEqual(payment.partner_type, "customer")
         self.assertEqual(payment.move_id.state, "posted")
         self.assertEqual(payment.amount, 100)
+
+    def test_pending_reminder_is_scoped_and_sent_once(self):
+        self.company.matjari_notify_accounts = False
+        self.company.matjari_voucher_reminders_enabled = True
+        row = self.service._submit(self.aid, "reminder-test-merchant-01", company_id=self.company.id, **self.values)
+        voucher = self.service.sudo().browse(row["id"])
+        self.assertTrue(voucher.reminder_due_at)
+        self.company.matjari_notify_accounts = True
+        self.assertEqual(voucher._reminder_recipients().ids, [self.customer.id])
+        voucher.reminder_due_at = fields.Datetime.to_datetime("2000-01-01 00:00:00")
+        cron = self.service.with_user(SUPERUSER_ID)
+        mail_type = type(self.env["mail.thread"])
+        with patch.object(mail_type, "message_notify", autospec=True) as notify:
+            cron._cron_voucher_reminders()
+            cron._cron_voucher_reminders()
+            notify.assert_called_once()
+            self.assertEqual(notify.call_args.kwargs["partner_ids"], self.customer.partner_id.ids)
+        self.assertFalse(voucher.reminder_due_at)
+        self.assertEqual(voucher.revision, 1)
+        with self.assertRaises(AccessError):
+            self.client._cron_voucher_reminders()
+
+    def test_reminder_opt_out_and_resolved_request(self):
+        row = self._submit()
+        voucher = self.service.sudo().browse(row["id"])
+        self.assertTrue(voucher.reminder_due_at)
+        self.assertFalse(voucher._reminder_recipients())
+        voucher.reminder_due_at = fields.Datetime.to_datetime("2000-01-01 00:00:00")
+        with patch.object(type(self.env["mail.thread"]), "message_notify", autospec=True) as notify:
+            self.service.with_user(SUPERUSER_ID)._cron_voucher_reminders()
+            notify.assert_not_called()
+        self.assertFalse(voucher.reminder_due_at)
+        self.client._decide(row["id"], 1, "withdraw")
+        self.assertFalse(voucher.reminder_due_at)

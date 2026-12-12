@@ -1,0 +1,9 @@
+# Pending voucher reminders
+
+Native Odoo scheduled actions (hourly, inactive by default) and native mail notifications. No custom notification service, WhatsApp or payment activity. Enable the company's existing merchant notification setting and Enable voucher reminders, then activate the relevant scheduled action in Odoo after testing.
+
+A request event schedules a reminder 48 hours later if the current state requires action. A new event resets the timer; terminal requests clear it. At most one generic reminder per due marker. A batch handles at most 100 due requests, locks records using native try_lock_for_update, checks recipient access again, queues native mail without forcing synchronous send and clears the marker in the same transaction. No amounts, references, images, or private invoice IDs in the message. No reminder changes request revision or creates an accounting record.
+
+Customer workflow: opposite party for pending proposal or cancellation decision, merchant accountant for confirmed requests or agreed native cancellation. Active verified relationship and unchanged individual contact required. Merchant reviewers receive review reminders only; finance actions require native accounting administrator. Business workflow: authorized accounting managers of the current reviewing/recording company, other company for cancellation decision, or unresolved native sides for agreed cancellation. Reciprocal company authorization and current company membership required; same-actor approval excluded. Both opt-in flags checked at send time. Revoked, disabled or recipientless requests are skipped and marker cleared.
+
+No retrospective notification of old requests from before installation; new events schedule reminders. Delivery depends on native mail configuration and scheduler. Runtime tests included but not yet executed. A reminder is not financial consent.

@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from odoo import Command, fields
+from odoo import Command, fields, SUPERUSER_ID
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
@@ -317,3 +317,24 @@ class TestBusinessVouchers(TransactionCase):
         self.assertEqual(foreign.amount_residual, 30)
         with self.assertRaises(ValidationError):
             actor._settlement_batch_confirm(self.a.id, rid, 3, allocations, True)
+
+    def test_reminder_targets_and_revocation(self):
+        self.a.matjari_notify_accounts = False
+        self.b.matjari_notify_accounts = False
+        self.b.matjari_voucher_reminders_enabled = True
+        row = self.submit()
+        voucher = self.service.sudo().browse(row["id"])
+        self.assertEqual(voucher._reminder_targets(), self.b)
+        self.b.matjari_notify_accounts = True
+        self.assertEqual(voucher._reminder_recipients().ids, [self.users[self.b.id].id])
+        self.b.matjari_business_voucher_company_ids = [Command.clear()]
+        self.assertFalse(voucher._reminder_recipients())
+        self.b.matjari_business_voucher_company_ids = [Command.set([self.a.id])]
+        voucher.reminder_due_at = fields.Datetime.to_datetime("2000-01-01 00:00:00")
+        with patch.object(type(self.env["mail.thread"]), "message_notify", autospec=True) as notify:
+            self.service.with_user(SUPERUSER_ID)._cron_voucher_reminders()
+            self.service.with_user(SUPERUSER_ID)._cron_voucher_reminders()
+            notify.assert_called_once()
+            self.assertEqual(notify.call_args.kwargs["partner_ids"], self.users[self.b.id].partner_id.ids)
+        self.assertFalse(voucher.reminder_due_at)
+        self.assertEqual(voucher.revision, 1)

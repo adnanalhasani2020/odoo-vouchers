@@ -138,6 +138,22 @@ class RuntimePreflightTests(unittest.TestCase):
                 fields_present(path, ["absent"])
 
 
+class ReminderContractTests(unittest.TestCase):
+    def test_opt_in_and_native_cron(self):
+        for addon in (ADDON, ROOT / "matjari_vouchers_business"):
+            tree = ET.parse(addon / "data/reminders.xml")
+            cron = tree.find(".//record")
+            self.assertEqual(cron.attrib["model"], "ir.cron")
+            self.assertEqual(cron.find("field[@name='active']").attrib["eval"], "False")
+            self.assertEqual(cron.find("field[@name='code']").text, "model._cron_voucher_reminders()")
+        base = (ADDON / "models/reminders.py").read_text()
+        self.assertIn("try_lock_for_update()", base)
+        self.assertIn("matjari_notify_accounts", base)
+        self.assertIn("default=False", base)
+        self.assertIn("mail_notify_force_send=False", base)
+        self.assertIn('row.write({"reminder_due_at": False})', base)
+
+
 class AmountTests(unittest.TestCase):
     def test_normalization(self):
         self.assertEqual(validate("100.00", 0.01), "100")
