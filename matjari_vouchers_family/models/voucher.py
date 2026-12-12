@@ -33,7 +33,7 @@ class VoucherFamily(models.Model):
                        or o.family_grant_id.company_id != voucher.company_id
                        or o.family_grant_id.scope_id.sponsor_id != voucher.customer_id for o in orders)):
             return None
-        return {"family_id": families.id,
+        return {"family_id": families.id, "source": "sale",
                 "orders": [{"id": o.id, "reference": o.name} for o in orders.sorted("id")]}
 
     @api.model
@@ -49,7 +49,7 @@ class VoucherFamily(models.Model):
             invoice = self.env["account.move"].sudo().with_context({}).browse(item["invoice_id"]).exists()
             attribution = self._family_invoice_attribution(voucher, invoice)
             if attribution and attribution["family_id"] == family.id:
-                rows.append(dict(item, orders=attribution["orders"]))
+                rows.append(dict(item, orders=attribution["orders"], source=attribution.get("source", "sale")))
         return {"family_id": family.id, "voucher_id": voucher.id,
                 "currency_id": voucher.currency_id.id, "status": native["status"],
                 "rows": rows, "basis": "current_native_invoice_allocations",
