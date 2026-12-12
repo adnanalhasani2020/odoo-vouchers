@@ -13,8 +13,10 @@ class VoucherRequests(http.Controller):
                                        payment_date, method, reference, note, company_id)
 
     @http.route("/vouchers/v1/list", type="jsonrpc", auth="user", methods=["POST"])
-    def list_requests(self, company_id=None, account_id=None, state=None, before_id=None):
-        return self._service()._list_requests(company_id, account_id, state, before_id)
+    def list_requests(self, company_id=None, account_id=None, state=None, before_id=None,
+                      kind=None, direction=None, cancellation_state=None, query=""):
+        return self._service()._list_requests(company_id, account_id, state, before_id,
+                                              kind, direction, cancellation_state, query)
 
     @http.route("/vouchers/v1/detail", type="jsonrpc", auth="user", methods=["POST"])
     def detail(self, voucher_id, company_id=None):
@@ -71,3 +73,11 @@ class VoucherRequests(http.Controller):
     @http.route("/vouchers/v1/cancel/resolve", type="jsonrpc", auth="user", methods=["POST"])
     def cancel_resolve(self, voucher_id, revision, company_id, reason):
         return self._service()._cancel_resolve(voucher_id, revision, company_id, reason)
+
+    @http.route("/vouchers/v1/counts", type="jsonrpc", auth="user", methods=["POST"])
+    def counts(self, company_id=None, account_id=None):
+        return self._service()._counts(company_id, account_id)
+
+    @http.route("/vouchers/v1/cancel/withdraw", type="jsonrpc", auth="user", methods=["POST"])
+    def cancel_withdraw(self, voucher_id, revision, company_id=None):
+        return self._service()._cancel_withdraw(voucher_id, revision, company_id)
