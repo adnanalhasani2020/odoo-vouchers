@@ -53,7 +53,7 @@
                 <input name="query" placeholder="Payment reference" t-att-value="query" maxlength="120"/>
                 <select name="state">
                     <option value="">All states</option>
-                    <option t-foreach="['pending','accepted','rejected','withdrawn','cancelled']" t-as="s" t-att-value="s" t-att-selected="s == state" t-out="s"/>
+                    <option t-foreach="['pending','confirmed','accepted','rejected','withdrawn','cancelled']" t-as="s" t-att-value="s" t-att-selected="s == state" t-out="s"/>
                 </select>
                 <select name="kind">
                     <option value="">All types</option>
@@ -144,7 +144,7 @@
                     <button t-else="">Approve and record disbursement</button>
                 </form>
             </div>
-            <div class="card" t-if="row['state'] in ('pending','accepted')">
+            <div class="card" t-if="row['state'] in ('pending','confirmed','accepted')">
                 <h2>Review</h2>
                 <form method="post" t-attf-action="/vouchers/view/#{row['id']}/decision">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -153,11 +153,11 @@
                     <textarea name="reason" maxlength="1000" placeholder="Reason (required for rejection or cancellation)"/>
                     <div class="fields">
                         <t t-if="row['state'] == 'pending'">
-                            <button t-if="side != row['proposer_side']" name="operation" value="accept">Accept request only</button>
+                            <button t-if="side == 'customer' and row['proposer_side'] == 'merchant'" name="operation" value="accept">Confirm request</button>
                             <button t-if="side != row['proposer_side']" name="operation" value="reject">Reject</button>
                             <button t-if="side == row['origin']" name="operation" value="withdraw">Withdraw</button>
                         </t>
-                        <t t-if="row['state'] == 'accepted'">
+                        <t t-if="row['state'] in ('confirmed','accepted')">
                             <button t-if="row['cancellation_state'] in ('none','rejected','withdrawn')" name="operation" value="cancel_request">Request cancellation</button>
                             <t t-if="row['cancellation_state'] == 'pending'">
                                 <button t-if="side != row['cancellation_side']" name="operation" value="cancel_accept">Agree to cancellation</button>
@@ -168,7 +168,7 @@
                     </div>
                 </form>
                 <p t-if="row['state'] == 'pending' and side != row['proposer_side']"><a t-attf-href="/vouchers/view/#{row['id']}/counter?company_id=#{cid}">Propose a correction</a></p>
-                <p class="meta">Accounting posting uses the authorized API or native Odoo accounting workflow.</p>
+                <p class="meta">Merchant approval requires recording an original Odoo payment. Customer confirmation awaits accounting.</p>
             </div>
             <div class="card">
                 <h2>Proof images</h2>
@@ -272,43 +272,11 @@
         <t t-call="matjari_vouchers.voucher_layout">
             <a t-attf-href="/vouchers/view/#{row['id']}?company_id=#{cid}">Back to voucher</a>
             <h1>Accounting workspace</h1>
+            <p t-if="row['state'] in ('pending','confirmed')"><a t-attf-href="/vouchers/view/#{row['id']}?company_id=#{cid}">Approve and record from the voucher review page</a></p>
             <div class="card">
                 <strong>Voucher <t t-out="row['id']"/> · <t t-out="row['amount']"/> <t t-out="row['currency']"/></strong>
                 <p><t t-out="row['state']"/> / <t t-out="row['payment_status']"/></p>
                 <p class="meta">Record independently verified payments only. This does not transmit money.</p>
-            </div>
-            <div class="card" t-if="candidates is not None">
-                <h2>Possible existing payments</h2>
-                <p t-if="candidates['truncated']">More payments exist. Use native Odoo to review.</p>
-                <p t-if="not candidates['rows']">No candidates found in this search.</p>
-                <form t-foreach="candidates['rows']" t-as="candidate" method="post">
-                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                    <input type="hidden" name="company_id" t-att-value="cid"/>
-                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
-                    <input type="hidden" name="target_id" t-att-value="candidate['id']"/>
-                    <p><t t-out="candidate['name']"/> · <t t-out="candidate['state']"/>
-                        <span t-if="candidate['already_linked']"> · already linked</span>
-                    </p>
-                    <t t-if="candidate['matches'] and not candidate['already_linked']">
-                        <label><input type="checkbox" name="confirmed" value="yes" required="required"/> I verified the payment.</label>
-                        <button name="operation" value="link">Link payment</button>
-                    </t>
-                </form>
-            </div>
-            <div class="card" t-if="options is not None">
-                <h2>Record payment</h2>
-                <p t-if="not options['posting_enabled']">Posting is disabled for this company.</p>
-                <p t-if="not options['rows']">No eligible payment methods.</p>
-                <form t-if="options['posting_enabled'] and options['rows'] and not candidates['rows'] and not candidates['truncated']" method="post">
-                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                    <input type="hidden" name="company_id" t-att-value="cid"/>
-                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
-                    <select name="target_id" required="required">
-                        <option t-foreach="options['rows']" t-as="option" t-att-value="option['method_line_id']"><t t-out="option['journal']"/> / <t t-out="option['method']"/></option>
-                    </select>
-                    <p><label><input type="checkbox" name="confirmed" value="yes" required="required"/> I verified the actual payment.</label></p>
-                    <button name="operation" value="post">Record and post</button>
-                </form>
             </div>
             <div class="card" t-if="settlement is not None">
                 <h2>Apply to invoice</h2>

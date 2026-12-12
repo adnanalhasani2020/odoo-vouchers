@@ -30,10 +30,6 @@ class VoucherRequests(http.Controller):
     def decide(self, voucher_id, revision, action, company_id=None, reason="", proposal=None):
         return self._service()._decide(voucher_id, revision, action, company_id, reason, proposal)
 
-    @http.route("/vouchers/v1/link_payment", type="jsonrpc", auth="user", methods=["POST"])
-    def link_payment(self, voucher_id, revision, payment_id, company_id):
-        return self._service()._link_payment(voucher_id, revision, payment_id, company_id)
-
     @http.route("/vouchers/v1/currencies", type="jsonrpc", auth="user", methods=["POST"])
     def currencies(self, account_id, company_id=None):
         return self._service()._currencies(account_id, company_id)
@@ -49,18 +45,6 @@ class VoucherRequests(http.Controller):
     @http.route("/vouchers/v1/proof/content", type="jsonrpc", auth="user", methods=["POST"])
     def proof_content(self, voucher_id, proof_id, company_id=None):
         return self._service()._proof_content(voucher_id, proof_id, company_id)
-
-    @http.route("/vouchers/v1/post/options", type="jsonrpc", auth="user", methods=["POST"])
-    def post_options(self, voucher_id, company_id):
-        return self._service()._posting_options(voucher_id, company_id)
-
-    @http.route("/vouchers/v1/post/candidates", type="jsonrpc", auth="user", methods=["POST"])
-    def post_candidates(self, voucher_id, company_id):
-        return self._service()._payment_candidates(voucher_id, company_id)
-
-    @http.route("/vouchers/v1/post/confirm", type="jsonrpc", auth="user", methods=["POST"])
-    def post_confirm(self, voucher_id, revision, company_id, method_line_id, confirmed):
-        return self._service()._post_payment(voucher_id, revision, company_id, method_line_id, confirmed)
 
     @http.route("/vouchers/v1/cancel/request", type="jsonrpc", auth="user", methods=["POST"])
     def cancel_request(self, voucher_id, revision, reason, company_id=None):

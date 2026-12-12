@@ -62,7 +62,7 @@ class VoucherPages(http.Controller):
         side, voucher = service._get(voucher_id, cid)
         finance = side == "merchant" and request.env.user.has_group("account.group_account_manager")
         approval = None
-        if finance and voucher.state == "pending" and voucher.proposer_side == "customer":
+        if finance and (voucher.state == "confirmed" or (voucher.state == "pending" and voucher.proposer_side == "customer")):
             try:
                 approval = service._approval_options(voucher_id, cid)
             except (AccessError, ValidationError):
@@ -190,19 +190,15 @@ class VoucherPages(http.Controller):
             raise AccessError("Merchant accountant required.")
         service._require_finance()
         row = voucher._summary()
-        options, candidates, settlement = None, None, None
+        settlement = None
         if row["state"] == "accepted" and row["cancellation_state"] not in ("pending", "agreed", "resolved"):
-            if row["payment_status"] == "unlinked":
-                options = service._posting_options(voucher_id, cid)
-                candidates = service._payment_candidates(voucher_id, cid)
-            elif row["payment_status"] == "linked" and row["kind"] == "receipt":
+            if row["payment_status"] == "linked" and row["kind"] == "receipt":
                 try:
                     settlement = service._settlement_options(voucher_id, cid, optional_id(before_id))
                 except ValidationError:
                     # Complex reconciliations belong in native accounting.
                     settlement = None
-        return self._page("voucher_finance", {"row": row, "cid": cid, "options": options,
-                                               "candidates": candidates, "settlement": settlement})
+        return self._page("voucher_finance", {"row": row, "cid": cid, "settlement": settlement})
 
     @http.route("/vouchers/view/<int:voucher_id>/finance", type="http", auth="user", methods=["POST"], csrf=True)
     def finance_submit(self, voucher_id, revision, operation, company_id=None,
@@ -213,11 +209,7 @@ class VoucherPages(http.Controller):
         if confirmed != "yes":
             raise ValidationError("Explicit accounting confirmation required.")
         service = self._service()
-        if operation == "post":
-            service._post_payment(voucher_id, rev, cid, target, True)
-        elif operation == "link":
-            service._link_payment(voucher_id, rev, target, cid)
-        elif operation == "settle":
+        if operation == "settle":
             service._settle_invoice(voucher_id, rev, cid, target, True, expected_amount)
         else:
             raise ValidationError("Unsupported accounting operation.")

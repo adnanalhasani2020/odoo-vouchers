@@ -15,7 +15,7 @@ from odoo.addons.matjari_merchant_accounts.models.merchant import record_id
 
 SIDES = [("customer", "Customer"), ("merchant", "Merchant")]
 KINDS = [("receipt", "Receipt"), ("disbursement", "Disbursement")]
-STATES = [("pending", "Pending review"), ("accepted", "Accepted"),
+STATES = [("pending", "Pending review"), ("confirmed", "Awaiting accounting"), ("accepted", "Approved and recorded"),
           ("rejected", "Rejected"), ("withdrawn", "Withdrawn"), ("cancelled", "Cancelled by agreement")]
 METHODS = [("cash", "Cash"), ("bank", "Bank transfer"), ("other", "Other")]
 
@@ -271,6 +271,7 @@ class Voucher(models.Model):
         for voucher in records[:50]:
             data = voucher._summary()
             data["awaiting_my_review"] = voucher.state == "pending" and voucher.proposer_side != side
+            data["awaiting_accounting"] = voucher.state == "confirmed" or (voucher.state == "pending" and voucher.proposer_side == "customer")
             data["awaiting_my_cancellation_decision"] = (
                 voucher.cancellation_state == "pending" and voucher.cancellation_side != side)
             rows.append(data)
@@ -286,6 +287,7 @@ class Voucher(models.Model):
         return {"states": counts, "total": sum(counts.values()),
                 "awaiting_my_review": records.search_count(domain + [
                     ("state", "=", "pending"), ("proposer_side", "!=", side)]),
+                "awaiting_accounting": records.search_count(domain + [("state", "=", "confirmed")]),
                 "awaiting_my_cancellation_decision": records.search_count(domain + [
                     ("cancellation_state", "=", "pending"), ("cancellation_side", "!=", side)])}
 
@@ -332,7 +334,9 @@ class Voucher(models.Model):
                 self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
                 if proposal is not None:
                     raise ValidationError(_("Customer contact changed or invalid proposal."))
-                updates = {"state": "accepted"}
+                if side != "customer":
+                    raise AccessError(_("Use approve and record to approve a financial request."))
+                updates = {"state": "confirmed"}
             elif action == "reject":
                 if not reason or proposal is not None:
                     raise ValidationError(_("Rejection reason required."))
@@ -428,14 +432,11 @@ class Voucher(models.Model):
         return bool(receivables and all(l.partner_id == self.partner_snapshot_id for l in receivables))
 
     @api.model
-    def _link_payment(self, voucher_id, revision, payment_id, company_id):
-        side, voucher = self._get(voucher_id, company_id, lock=True)
-        if side != "merchant":
-            raise AccessError(_("Merchant accountant required."))
+    def _record_existing_payment(self, voucher, payment_id):
+        # Internal worker of the unified approval transaction, not an RPC action.
         self._require_finance()
-        voucher._check_revision(revision)
-        if voucher.state != "accepted" or voucher.payment_id:
-            raise ValidationError(_("Only an accepted, unlinked request can be linked."))
+        if voucher.state != "confirmed" or voucher.payment_id:
+            raise ValidationError(_("An unrecorded confirmed request is required."))
         if voucher.cancellation_state in ("pending", "agreed", "resolved"):
             raise ValidationError(_("Resolve cancellation before linking a payment."))
         self._require_active(voucher.account_id)
@@ -456,8 +457,8 @@ class Voucher(models.Model):
             raise ValidationError(_("Payment does not match the accepted request."))
         if self._records().search_count([("payment_id", "=", payment.id)]):
             raise ValidationError(_("Payment already linked."))
-        voucher.write({"payment_id": payment.id, "revision": voucher.revision + 1})
-        voucher._event(self.env.uid, side, "link_payment")
+        voucher.write({"payment_id": payment.id, "state": "accepted", "revision": voucher.revision + 1})
+        voucher._event(self.env.uid, "merchant", "link_payment")
         return voucher._summary()
 
 

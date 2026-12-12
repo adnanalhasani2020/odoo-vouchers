@@ -28,7 +28,7 @@ class VoucherCancellation(models.Model):
         reason = clean_text(reason, 1000)
         if not reason:
             raise ValidationError(_("Cancellation reason required."))
-        if voucher.state != "accepted" or voucher.cancellation_state not in ("none", "rejected", "withdrawn"):
+        if voucher.state not in ("accepted", "confirmed") or voucher.cancellation_state not in ("none", "rejected", "withdrawn"):
             raise ValidationError(_("Request is not eligible for cancellation review."))
         voucher.write({"cancellation_state": "pending", "cancellation_side": side,
                        "cancellation_reason": reason, "revision": voucher.revision + 1})
@@ -42,7 +42,7 @@ class VoucherCancellation(models.Model):
         reason = clean_text(reason, 1000)
         if type(accept) is not bool:
             raise ValidationError(_("Expected a boolean decision."))
-        if voucher.state != "accepted" or voucher.cancellation_state != "pending":
+        if voucher.state not in ("accepted", "confirmed") or voucher.cancellation_state != "pending":
             raise ValidationError(_("No pending cancellation."))
         if side == voucher.cancellation_side:
             raise AccessError(_("The other side must decide."))
@@ -93,7 +93,7 @@ class VoucherCancellation(models.Model):
     def _cancel_withdraw(self, voucher_id, revision, company_id=None):
         side, voucher = self._get(voucher_id, company_id, lock=True)
         voucher._check_revision(revision)
-        if voucher.state != "accepted" or voucher.cancellation_state != "pending" or side != voucher.cancellation_side:
+        if voucher.state not in ("accepted", "confirmed") or voucher.cancellation_state != "pending" or side != voucher.cancellation_side:
             raise AccessError(_("Only the requesting side may withdraw pending cancellation."))
         voucher.write({"cancellation_state": "withdrawn", "revision": voucher.revision + 1})
         voucher._event(self.env.uid, side, "cancel_withdraw")

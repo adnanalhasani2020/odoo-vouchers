@@ -24,20 +24,6 @@ class VoucherPosting(models.Model):
     posted_at = fields.Datetime(copy=False)
 
     @api.model
-    def _posting_request(self, voucher_id, company_id, lock=False):
-        side, voucher = self._get(voucher_id, company_id, lock=lock)
-        if side != "merchant":
-            raise AccessError(_("Merchant accountant required."))
-        self._require_finance()
-        if voucher.state != "accepted" or voucher.payment_id:
-            raise ValidationError(_("Only an accepted, unlinked request can be posted."))
-        if voucher.cancellation_state in ("pending", "agreed", "resolved"):
-            raise ValidationError(_("Resolve the cancellation request first."))
-        self._require_active(voucher.account_id)
-        self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
-        return voucher
-
-    @api.model
     def _native_env(self, voucher):
         # No sudo for creating or posting accounting records.
         return self.with_context({}, allowed_company_ids=[voucher.company_id.id]).with_company(voucher.company_id).env
@@ -57,21 +43,11 @@ class VoucherPosting(models.Model):
             lambda line: line.code == "manual" and line.payment_account_id
         )
 
-    @api.model
-    def _posting_options(self, voucher_id, company_id):
-        voucher = self._posting_request(voucher_id, company_id)
-        return self._posting_choices(voucher)
-
     def _posting_choices(self, voucher):
         return {"revision": voucher.revision, "posting_enabled": voucher.company_id.matjari_voucher_posting_enabled, "rows": [
             {"journal_id": line.journal_id.id, "journal": line.journal_id.name,
              "method_line_id": line.id, "method": line.name}
             for line in self._eligible_lines(voucher)]}
-
-    @api.model
-    def _payment_candidates(self, voucher_id, company_id):
-        voucher = self._posting_request(voucher_id, company_id)
-        return self._find_payment_candidates(voucher)
 
     def _find_payment_candidates(self, voucher):
         payments = self._native_env(voucher)["account.payment"].search([
@@ -92,12 +68,11 @@ class VoucherPosting(models.Model):
                          for p in matched[:100]], "truncated": len(payments) > 100}
 
     @api.model
-    def _post_payment(self, voucher_id, revision, company_id, method_line_id, confirmed):
-        # Deliberately not a bank initiation API: record independently verified money only.
-        if confirmed is not True:
-            raise ValidationError(_("Explicit confirmation of actual payment is required."))
-        voucher = self._posting_request(voucher_id, company_id, lock=True)
-        voucher._check_revision(revision)
+    def _record_new_payment(self, voucher, method_line_id):
+        # Internal worker of the unified approval transaction.
+        self._require_finance()
+        if voucher.state != "confirmed" or voucher.payment_id:
+            raise ValidationError(_("An unrecorded confirmed request is required."))
         if not voucher.company_id.matjari_voucher_posting_enabled:
             raise AccessError(_("Voucher payment posting is disabled for this company."))
         method_line_id = record_id(method_line_id)
@@ -106,7 +81,7 @@ class VoucherPosting(models.Model):
             raise ValidationError(_("Select an eligible manual payment method with a configured account."))
         if voucher.method == "bank" and not voucher.reference:
             raise ValidationError(_("Bank reference required before posting."))
-        candidates = self._payment_candidates(voucher.id, company_id)
+        candidates = self._find_payment_candidates(voucher)
         if candidates["rows"] or candidates["truncated"]:
             raise ValidationError(_("Possible duplicate native payments exist. Review and link an existing payment instead."))
         env = self._native_env(voucher)
@@ -140,7 +115,7 @@ class VoucherPosting(models.Model):
         payment.action_post()
         if not voucher._matches_payment(payment.sudo().with_context({})):
             raise ValidationError(_("Native posting did not produce a matching posted accounting entry."))
-        voucher.write({"payment_id": payment.id, "posting_actor_id": self.env.uid,
+        voucher.write({"payment_id": payment.id, "state": "accepted", "posting_actor_id": self.env.uid,
                        "posted_at": fields.Datetime.now(), "revision": voucher.revision + 1})
         voucher._event(self.env.uid, "merchant", "post_payment")
         return voucher._summary()
@@ -151,9 +126,11 @@ class VoucherPosting(models.Model):
         if side != "merchant":
             raise AccessError(_("Merchant accountant required."))
         self._require_finance()
-        if (voucher.state != "pending" or voucher.proposer_side != "customer"
-                or voucher.proposer_id.id == self.env.uid or voucher.payment_id):
-            raise ValidationError(_("A pending customer proposal is required."))
+        pending_customer = (voucher.state == "pending" and voucher.proposer_side == "customer"
+                            and voucher.proposer_id.id != self.env.uid)
+        if (not (pending_customer or voucher.state == "confirmed") or voucher.payment_id
+                or voucher.cancellation_state in ("pending", "agreed", "resolved")):
+            raise ValidationError(_("A customer proposal or confirmed request awaiting accounting is required."))
         self._require_active(voucher.account_id)
         self._require_contact(voucher.account_id, voucher.partner_snapshot_id)
         return voucher
@@ -178,7 +155,9 @@ class VoucherPosting(models.Model):
         with self.env.cr.savepoint():
             voucher = self._approval_request(voucher_id, company_id, lock=True)
             voucher._check_revision(revision)
-            accepted = self._decide(voucher.id, revision, "accept", company_id)
+            if voucher.state == "pending":
+                voucher.write({"state": "confirmed", "revision": voucher.revision + 1})
+                voucher._event(self.env.uid, "merchant", "approve_for_record")
             if payment_id is not None:
-                return self._link_payment(voucher.id, accepted["revision"], target, company_id)
-            return self._post_payment(voucher.id, accepted["revision"], company_id, target, True)
+                return self._record_existing_payment(voucher, target)
+            return self._record_new_payment(voucher, target)
