@@ -1,4 +1,7 @@
-from odoo import http
+import base64
+from uuid import uuid4
+
+from odoo import fields, http
 from odoo.exceptions import AccessError, ValidationError
 from odoo.http import request
 
@@ -91,3 +94,57 @@ class VoucherPages(http.Controller):
             ("Content-Disposition", 'attachment; filename="voucher-%s.pdf"' % voucher_id),
             ("Cache-Control", "private, no-store"), ("X-Content-Type-Options", "nosniff"),
         ])
+
+    @http.route("/vouchers/new", type="http", auth="user", methods=["GET"])
+    def new(self, company_id=None, account_id=None, before_id=None, **kwargs):
+        cid = optional_id(company_id)
+        aid = optional_id(account_id)
+        service = self._service()
+        if aid is None:
+            accounts = request.env["matjari.merchant.account"].with_context({})._list(
+                company_id=cid, before_id=optional_id(before_id), state="active")
+            return self._page("voucher_choose_account", {"rows": accounts["rows"],
+                "cursor": accounts["next_before_id"], "cid": cid or ""})
+        _, account = service._relationship(aid, cid)
+        currencies = service._currencies(aid, cid)
+        return self._page("voucher_new", {"account": account._summary(merchant=cid is not None),
+            "currencies": currencies["rows"], "default_currency": currencies["company_currency_id"],
+            "cid": cid or "", "key": uuid4().hex, "today": fields.Date.to_string(fields.Date.today())})
+
+    @http.route("/vouchers/new", type="http", auth="user", methods=["POST"], csrf=True)
+    def submit(self, account_id, request_key, kind, currency_id, amount, payment_date,
+               method, company_id=None, reference="", note="", **kwargs):
+        cid = optional_id(company_id)
+        row = self._service()._submit(optional_id(account_id), request_key, kind, optional_id(currency_id),
+            amount, payment_date, method, reference, note, cid)
+        return request.redirect("/vouchers/view/%s?company_id=%s" % (row["id"], cid or ""), code=303)
+
+    @http.route("/vouchers/view/<int:voucher_id>/counter", type="http", auth="user", methods=["GET"])
+    def counter(self, voucher_id, company_id=None, **kwargs):
+        cid = optional_id(company_id)
+        service = self._service()
+        side, voucher = service._get(voucher_id, cid)
+        if voucher.state != "pending" or side == voucher.proposer_side:
+            raise AccessError("Only the reviewing side may propose a change.")
+        row = voucher._summary()
+        return self._page("voucher_counter", {"row": row, "cid": cid or "",
+            "currencies": service._currencies(row["account_id"], cid)["rows"],
+            "amount_text": format(row["amount"], ".6f").rstrip("0").rstrip(".")})
+
+    @http.route("/vouchers/view/<int:voucher_id>/counter", type="http", auth="user", methods=["POST"], csrf=True)
+    def counter_submit(self, voucher_id, revision, currency_id, amount, payment_date, method,
+                       reason, company_id=None, reference="", note="", **kwargs):
+        cid = optional_id(company_id)
+        self._service()._decide(voucher_id, optional_id(revision), "counter", cid, reason,
+            {"currency_id": optional_id(currency_id), "amount": amount, "payment_date": payment_date,
+             "method": method, "reference": reference, "note": note})
+        return request.redirect("/vouchers/view/%s?company_id=%s" % (voucher_id, cid or ""), code=303)
+
+    @http.route("/vouchers/view/<int:voucher_id>/proof/<int:proof_id>", type="http", auth="user", methods=["GET"])
+    def proof_download(self, voucher_id, proof_id, company_id=None, **kwargs):
+        proof = self._service()._proof_content(voucher_id, proof_id, optional_id(company_id))
+        extension = "png" if proof["mime"] == "image/png" else "jpg"
+        return request.make_response(base64.b64decode(proof["data"], validate=True), headers=[
+            ("Content-Type", proof["mime"]), ("Cache-Control", "private, no-store"),
+            ("X-Content-Type-Options", "nosniff"),
+            ("Content-Disposition", 'attachment; filename="proof-%s.%s"' % (proof_id, extension))])
