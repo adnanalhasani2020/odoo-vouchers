@@ -215,7 +215,13 @@ class VoucherPages(http.Controller):
                 except ValidationError:
                     # Complex reconciliations belong in native accounting.
                     settlement = None
-        return self._page("voucher_finance", {"row": row, "cid": cid, "settlement": settlement})
+        cross = None
+        if settlement is not None and voucher.company_id.matjari_voucher_foreign_currency_enabled:
+            try:
+                cross = service._cross_options(voucher_id, cid, optional_id(kwargs.get("cross_before_id")))
+            except (AccessError, ValidationError):
+                pass
+        return self._page("voucher_finance", {"row": row, "cid": cid, "settlement": settlement, "cross": cross})
 
     @http.route("/vouchers/view/<int:voucher_id>/finance", type="http", auth="user", methods=["POST"], csrf=True)
     def finance_submit(self, voucher_id, revision, operation, company_id=None,
@@ -309,4 +315,11 @@ class VoucherPages(http.Controller):
         cid = optional_id(company_id)
         self._service()._settlement_batch_confirm(voucher_id, optional_id(revision), cid,
                                                   batch_form_allocations(), confirmed == "yes")
+        return request.redirect("/vouchers/view/%s/finance?company_id=%s" % (voucher_id, cid), code=303)
+
+    @http.route("/vouchers/view/<int:voucher_id>/cross/confirm", type="http", auth="user", methods=["POST"], csrf=True)
+    def cross_confirm(self, voucher_id, company_id, revision, invoice_id, token, confirmed=None, **kwargs):
+        cid = optional_id(company_id)
+        self._service()._cross_confirm(voucher_id, optional_id(revision), cid,
+                                       optional_id(invoice_id), token, confirmed == "yes")
         return request.redirect("/vouchers/view/%s/finance?company_id=%s" % (voucher_id, cid), code=303)

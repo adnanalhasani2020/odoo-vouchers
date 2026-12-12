@@ -39,3 +39,5 @@ Optional voucher reminders use native Odoo cron and mail, disabled by default. O
 Optional POS integrations matjari_vouchers_pos and matjari_vouchers_family_pos classify and settle native single-order credit invoices, reuse original account payments and family ownership, and never add POS payments. See docs/pos.md.
 
 Opt-in foreign-currency vouchers and same-currency invoice allocations now use native Odoo currency rates and exchange differences, with exact foreign-currency residual validation. Different invoice/payment currencies and companies with different base currencies remain outside this pilot.
+
+Limited cross-currency native preview/confirmation is now available for unmatched invoice/payment pairs with one company-currency side. Both amounts are shown, then verified after native reconciliation. Business companies may have different base currencies when both opt in. Runtime validation remains pending.

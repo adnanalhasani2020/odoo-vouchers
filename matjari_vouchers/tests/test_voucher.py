@@ -587,3 +587,49 @@ class TestVoucherWorkflow(TransactionCase):
         with self.assertRaises(ValidationError):
             self.service._approve_and_record(row["id"], 1, company.id, True, method_line_id=line.id)
         self.assertEqual(self.client._detail(row["id"])["state"], "pending")
+
+    def test_cross_currency_preview_and_confirmation(self):
+        company = self.company
+        currency = self.env["res.currency"].create({"name": "XQX", "symbol": "QX", "rounding": 0.01})
+        today = fields.Date.today()
+        self.env["res.currency.rate"].create({"currency_id": currency.id,
+            "company_id": company.root_id.id, "name": today - timedelta(days=2), "rate": 0.5})
+        line = self._cash_method()
+        company.matjari_voucher_posting_enabled = True
+        company.matjari_voucher_foreign_currency_enabled = True
+        revenue = self.env["account.account"].with_company(company).create({
+            "name": "Cross currency revenue", "code": "VXREV", "account_type": "income",
+            "company_ids": [Command.set([company.id])]})
+        journal = self.env["account.journal"].with_company(company).create({
+            "name": "Cross currency sales", "code": "VXS", "type": "sale",
+            "company_id": company.id, "default_account_id": revenue.id})
+        invoice = self.env["account.move"].with_company(company).create({
+            "move_type": "out_invoice", "partner_id": self.customer.partner_id.id,
+            "company_id": company.id, "journal_id": journal.id, "invoice_date": today,
+            "currency_id": currency.id,
+            "invoice_line_ids": [Command.create({"name": "Service", "quantity": 1,
+                 "price_unit": 100, "account_id": revenue.id, "tax_ids": [Command.clear()]})]})
+        invoice.action_post()
+        row = self._submit()
+        row = self.service._approve_and_record(row["id"], 1, company.id, True, method_line_id=line.id)
+        plan = next(r for r in self.service._cross_options(row["id"], company.id)["rows"]
+                    if r["invoice_id"] == invoice.id)
+        self.assertEqual(plan["payment_currency_id"], company.currency_id.id)
+        self.assertEqual(plan["invoice_currency_id"], currency.id)
+        self.assertGreater(float(plan["invoice_amount"]), 0)
+        self.assertEqual(invoice.amount_residual, 100)
+        with self.assertRaises(AccessError):
+            self.client._cross_options(row["id"], None)
+        with self.assertRaises(ValidationError):
+            self.service._cross_confirm(row["id"], row["revision"], company.id, invoice.id, "wrong", True)
+        self.assertEqual(invoice.amount_residual, 100)
+        result = self.service._cross_confirm(row["id"], row["revision"], company.id, invoice.id, plan["token"], True)
+        self.assertEqual(result["allocation"]["token"], plan["token"])
+        self.assertEqual(invoice.amount_residual, float(plan["invoice_after"]))
+        history = self.client._settlement_history(row["id"])
+        item = next(r for r in history["rows"] if r["invoice_id"] == invoice.id)
+        self.assertEqual(item["amount"], float(plan["payment_amount"]))
+        self.assertEqual(item["invoice_amount"], float(plan["invoice_amount"]))
+        self.assertEqual(item["invoice_currency_id"], currency.id)
+        with self.assertRaises(ValidationError):
+            self.service._cross_confirm(row["id"], row["revision"], company.id, invoice.id, plan["token"], True)

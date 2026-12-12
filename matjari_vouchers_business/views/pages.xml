@@ -193,6 +193,10 @@
                     <a t-if="settlement['next_before_id']" t-attf-href="/vouchers/business/view/#{row['id']}?company_id=#{cid}&amp;before_id=#{settlement['next_before_id']}">Older invoices</a>
                 </t>
             </div>
+            <t t-call="matjari_vouchers.voucher_cross_choices">
+                <t t-set="cross_url" t-value="'/vouchers/business/view/%s/cross/confirm' % row['id']"/>
+                <t t-set="cross_back" t-value="'/vouchers/business/view/%s?company_id=%s' % (row['id'], cid)"/>
+            </t>
             <div class="card">
                 <h2>Recent activity</h2>
                 <p t-foreach="history" t-as="event"><t t-out="event['date']"/> · <t t-out="event['action']"/> · <t t-out="event['reason']"/></p>

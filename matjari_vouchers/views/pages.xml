@@ -300,6 +300,10 @@
                 <a t-if="settlement['next_before_id']" t-attf-href="/vouchers/view/#{row['id']}/finance?company_id=#{cid}&amp;before_id=#{settlement['next_before_id']}">Older invoices</a>
                 <p t-if="not settlement['rows']">No eligible invoice on this page.</p>
             </div>
+            <t t-call="matjari_vouchers.voucher_cross_choices">
+                <t t-set="cross_url" t-value="'/vouchers/view/%s/cross/confirm' % row['id']"/>
+                <t t-set="cross_back" t-value="'/vouchers/view/%s/finance?company_id=%s' % (row['id'], cid)"/>
+            </t>
             <p class="meta">Complex reconciliation, reversal and cancellation use native accounting or the authorized API.</p>
         </t>
     </template>
@@ -339,5 +343,28 @@
                 <button>Reconcile all selected invoices</button>
             </form>
         </t>
+    </template>
+    <template id="voucher_cross_choices">
+        <div class="card" t-if="cross is not None">
+            <h2>Cross-currency allocation</h2>
+            <p class="meta">Native Odoo preview. One previously unmatched invoice; one currency must be the company currency.</p>
+            <form t-foreach="cross['rows']" t-as="item" method="post" t-att-action="cross_url">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <input type="hidden" name="revision" t-att-value="cross['revision']"/>
+                <input type="hidden" name="invoice_id" t-att-value="item['invoice_id']"/>
+                <input type="hidden" name="token" t-att-value="item['token']"/>
+                <strong t-out="item['invoice_name']"/>
+                <p>Payment allocation: <t t-out="item['payment_amount']"/> <t t-out="item['payment_currency']"/></p>
+                <p>Invoice allocation: <t t-out="item['invoice_amount']"/> <t t-out="item['invoice_currency']"/></p>
+                <p>Invoice remaining: <t t-out="item['invoice_after']"/> <t t-out="item['invoice_currency']"/></p>
+                <p>Payment remaining: <t t-out="item['payment_after']"/> <t t-out="item['payment_currency']"/></p>
+                <p t-if="item['exchange_expected']">Native exchange difference expected.</p>
+                <label><input type="checkbox" name="confirmed" value="yes" required="required"/> Confirm these amounts</label>
+                <button>Reconcile</button>
+            </form>
+            <p t-if="not cross['rows']">No eligible cross-currency invoice on this page.</p>
+            <a t-if="cross['next_before_id']" t-att-href="cross_back + '&amp;cross_before_id=%s' % cross['next_before_id']">Older cross-currency invoices</a>
+        </div>
     </template>
 </odoo>

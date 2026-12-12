@@ -183,6 +183,17 @@ class ForeignCurrencyContractTests(unittest.TestCase):
         self.assertNotIn('["account.partial.reconcile"].create(', settlement)
 
 
+class CrossCurrencyContractTests(unittest.TestCase):
+    def test_native_preview_and_confirmation(self):
+        code = (ADDON / "models/cross_currency.py").read_text()
+        self.assertIn("._prepare_reconciliation_single_partial(", code)
+        self.assertIn("(line | target).reconcile()", code)
+        self.assertIn('token != plan["token"]', code)
+        self.assertIn("with self.env.cr.savepoint():", code)
+        self.assertNotIn('["account.partial.reconcile"].create(', code)
+        self.assertNotIn('["account.move"].create(', code)
+
+
 class AmountTests(unittest.TestCase):
     def test_normalization(self):
         self.assertEqual(validate("100.00", 0.01), "100")

@@ -78,7 +78,13 @@ class BusinessVoucherPages(http.Controller):
             settlement = service._settlement_options(cid, rid, optional_id(before_id))
         except (AccessError, ValidationError):
             pass
-        return self._page("business_detail", {"cid": cid, "row": row, "approval": approval,
+        cross = None
+        if settlement is not None and company.matjari_voucher_foreign_currency_enabled:
+            try:
+                cross = service._cross_options(cid, rid, optional_id(kwargs.get("cross_before_id")))
+            except (AccessError, ValidationError):
+                pass
+        return self._page("business_detail", {"cid": cid, "row": row, "approval": approval, "cross": cross,
             "settlement": settlement, "allocations": service._settlement_history(cid, rid),
             "history": service._history(cid, rid)["rows"], "proofs": service._proofs(cid, rid)["rows"],
             "amount_text": format(row["amount"], ".6f").rstrip("0").rstrip("."),
@@ -204,4 +210,11 @@ class BusinessVoucherPages(http.Controller):
         cid = optional_id(company_id)
         self._service()._settlement_batch_confirm(cid, rid, optional_id(revision),
                                                   batch_form_allocations(), confirmed == "yes")
+        return self._back(cid, rid)
+
+    @http.route("/vouchers/business/view/<int:rid>/cross/confirm", type="http", auth="user", methods=["POST"], csrf=True)
+    def cross_confirm(self, rid, company_id, revision, invoice_id, token, confirmed=None, **kwargs):
+        cid = optional_id(company_id)
+        self._service()._cross_confirm(cid, rid, optional_id(revision), optional_id(invoice_id),
+                                       token, confirmed == "yes")
         return self._back(cid, rid)
