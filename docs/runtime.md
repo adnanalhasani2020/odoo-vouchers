@@ -30,3 +30,5 @@ Create a fresh local empty database using an authorized PostgreSQL role, then ru
 Use core instead of full for base vouchers without family/business. PostgreSQL password can be provided through standard PGPASSWORD or local PostgreSQL authentication. The runner writes a temporary private config (0600) and isolated data directory, removes them after execution, and disables HTTP and cron. It never prints the password. A new empty database is required for each test run. Review Odoo's full output; source preflight is not proof that tests passed.
 
 Additional gates before production: upgrade existing disposable DB clone with migration; verify native reports with PDF renderer; authenticated mobile QWeb forms, native mail delivery, concurrency and lost response retry; review accountant permissions and company settings before enabling the pilot. No production rollout or remote financial actions have been performed.
+
+Full mode now includes both optional POS adapters and checks native POS/family checkout source contracts. Core mode does not install POS. POS fixture installation and end-to-end testing remain pending.

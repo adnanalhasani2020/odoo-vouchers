@@ -11,7 +11,8 @@ import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ADDON = ROOT / "matjari_vouchers"
-for addon in (ADDON, ROOT / "matjari_vouchers_family", ROOT / "matjari_vouchers_business"):
+for addon in (ADDON, ROOT / "matjari_vouchers_family", ROOT / "matjari_vouchers_business",
+              ROOT / "matjari_vouchers_pos", ROOT / "matjari_vouchers_family_pos"):
     for path in addon.rglob("*.py"):
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 manifest = ast.literal_eval((ADDON / "__manifest__.py").read_text())
@@ -152,6 +153,21 @@ class ReminderContractTests(unittest.TestCase):
         self.assertIn("default=False", base)
         self.assertIn("mail_notify_force_send=False", base)
         self.assertIn('row.write({"reminder_due_at": False})', base)
+
+
+class POSContractTests(unittest.TestCase):
+    def test_optional_native_pos_adapters(self):
+        for name in ("matjari_vouchers_pos", "matjari_vouchers_family_pos"):
+            addon = ROOT / name
+            manifest = ast.literal_eval((addon / "__manifest__.py").read_text())
+            self.assertFalse(manifest["auto_install"])
+            model = (addon / "models/voucher.py").read_text()
+            for operation in (".create(", ".write(", ".unlink(", ".reconcile(", "action_post(", "add_payment("):
+                self.assertNotIn(operation, model)
+        model = (ROOT / "matjari_vouchers_pos/models/voucher.py").read_text()
+        self.assertIn('payment.payment_method_id.type != "pay_later"', model)
+        self.assertIn("._settlement_history(", model)
+        self.assertIn("super()._eligible_invoice_line(", model)
 
 
 class AmountTests(unittest.TestCase):

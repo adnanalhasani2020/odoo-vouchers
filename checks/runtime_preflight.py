@@ -97,12 +97,16 @@ def validate_sources(mode):
     if mode == "full":
         family = required_dir("FAMILY_DIR")
         for name, deps in (("matjari_family", []), ("matjari_family_commerce", ["matjari_family"]),
-                           ("matjari_family_sale", ["matjari_family_commerce"])):
+                           ("matjari_family_sale", ["matjari_family_commerce"]),
+                           ("matjari_family_pos", ["matjari_family_sale", "point_of_sale"])):
             manifest(family / name, deps)
         methods(family / "matjari_family/models/family.py", {"_owned": ["self", "family_id"]})
         fields_present(family / "matjari_family_sale/models/sale_order.py", ["family_grant_id", "family_buyer_id"])
         addons.append(family)
-        modules += ["matjari_vouchers_family", "matjari_vouchers_business"]
+        fields_present(odoo / "addons/point_of_sale/models/account_move.py", ["pos_order_ids"])
+        fields_present(family / "matjari_family_pos/models/checkout.py", ["family_pos_grant_id", "family_pos_status", "family_pos_buyer_id"])
+        modules += ["matjari_vouchers_family", "matjari_vouchers_business",
+                    "matjari_vouchers_pos", "matjari_vouchers_family_pos"]
     if any(not p.is_dir() or "," in str(p) or "\n" in str(p) for p in addons):
         raise ValueError("Invalid addons path.")
     return odoo, addons, modules

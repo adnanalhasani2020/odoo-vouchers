@@ -35,3 +35,5 @@ Ordered batch settlement for up to twenty own invoices or bills, with shared pre
 Runtime readiness: see docs/runtime.md. The local test runner checks Odoo 20 dependency interfaces and rejects nonempty databases; core/full source-only preflight is available. Approval and replacement retries return the existing result for an exact previously successful request instead of duplicating payments. Actual Odoo/PostgreSQL validation is still pending.
 
 Optional voucher reminders use native Odoo cron and mail, disabled by default. One generic notice after 48 hours per actionable revision, for both customer and business requests. See docs/reminders.md.
+
+Optional POS integrations matjari_vouchers_pos and matjari_vouchers_family_pos classify and settle native single-order credit invoices, reuse original account payments and family ownership, and never add POS payments. See docs/pos.md.
