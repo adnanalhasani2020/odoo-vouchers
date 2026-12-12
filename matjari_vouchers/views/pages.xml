@@ -100,6 +100,11 @@
                     <dt>Reference</dt><dd t-out="row['reference']"/>
                     <dt>Request / accounting / cancellation</dt>
                     <dd><t t-out="row['state']"/> / <t t-out="row['payment_status']"/> / <t t-out="row['cancellation_state']"/></dd>
+                    <dt t-if="row['native_payment_number']">Native Odoo payment</dt>
+                    <dd t-if="row['native_payment_number']">
+                        <t t-out="row['native_payment_number']"/>
+                        <a t-if="finance" t-attf-href="/vouchers/view/#{row['id']}/native?company_id=#{cid}">Open in accounting</a>
+                    </dd>
                     <dt>Revision</dt><dd t-out="row['revision']"/>
                     <dt>Note</dt><dd class="note" t-out="row['note']"/>
                     <dt t-if="row['cancellation_reason']">Cancellation reason</dt><dd t-if="row['cancellation_reason']" class="note" t-out="row['cancellation_reason']"/>

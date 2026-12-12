@@ -25,6 +25,7 @@
                         <tr><th>Request state</th><td t-out="row['state']"/></tr>
                         <tr><th>Accounting status</th><td t-out="row['payment_status']"/></tr>
                         <tr><th>Native payment ID</th><td t-out="row['payment_id'] or '-'"/></tr>
+                        <tr><th>Native payment number</th><td t-out="row.get('native_payment_number') or '-'"/></tr>
                         <tr><th>Reversal ID</th><td t-out="row['reversal_move_id'] or '-'"/></tr>
                     </table>
                     <p t-if="row['note']" style="white-space:pre-wrap" t-out="row['note']"/>

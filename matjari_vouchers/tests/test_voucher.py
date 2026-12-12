@@ -410,6 +410,12 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertEqual(payment.payment_type, "inbound")
         self.assertEqual(payment.partner_id, self.customer.partner_id)
         self.assertEqual(payment.amount, 100)
+        self.assertEqual(result["native_payment_number"], payment.name or None)
+        self.assertTrue(payment.matjari_has_voucher_request)
+        action = payment.action_open_matjari_voucher()
+        self.assertIn("/vouchers/view/%s" % row["id"], action["url"])
+        with self.assertRaises(AccessError):
+            payment.with_user(self.stranger).action_open_matjari_voucher()
         with self.assertRaises(ValidationError):
             self.service._approve_and_record(row["id"], 1, self.company.id, True, method_line_id=line.id)
 

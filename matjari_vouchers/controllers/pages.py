@@ -231,3 +231,17 @@ class VoucherPages(http.Controller):
             voucher_id, optional_id(revision), cid, confirmed == "yes",
             optional_id(method_line_id), optional_id(payment_id))
         return request.redirect("/vouchers/view/%s?company_id=%s" % (voucher_id, cid or ""), code=303)
+
+    @http.route("/vouchers/view/<int:voucher_id>/native", type="http", auth="user", methods=["GET"])
+    def native_payment(self, voucher_id, company_id=None, **kwargs):
+        cid = optional_id(company_id)
+        service = self._service()
+        side, voucher = service._get(voucher_id, cid)
+        if side != "merchant":
+            raise AccessError("Merchant accountant required.")
+        service._require_finance()
+        payment = service._native_env(voucher)["account.payment"].search([
+            ("id", "=", voucher.payment_id.id), ("company_id", "=", voucher.company_id.id)], limit=1)
+        if not payment or payment._matjari_voucher().id != voucher.id:
+            raise AccessError("Native payment unavailable.")
+        return request.redirect("/odoo/customer-payments/%s" % payment.id)
