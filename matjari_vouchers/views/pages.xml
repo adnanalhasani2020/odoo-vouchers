@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <template id="voucher_layout">
+        <html>
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <title>Matjari vouchers</title>
+                <style>
+                    body{font-family:system-ui,sans-serif;background:#f5f6f8;color:#1e293b;margin:0}
+                    main{max-width:760px;margin:auto;padding:20px}
+                    header{margin-bottom:20px;display:flex;align-items:center;justify-content:space-between}
+                    a{color:#155e75} .card{background:white;border:1px solid #dde3ea;border-radius:12px;padding:16px;margin:12px 0}
+                    .meta{color:#64748b;font-size:.9rem} .amount{font-size:1.4rem;font-weight:bold}
+                    .fields{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+                    input,select,textarea,button{font:inherit;padding:9px;border:1px solid #cbd5e1;border-radius:7px;max-width:100%;box-sizing:border-box}
+                    button{background:#155e75;color:white;cursor:pointer}
+                    textarea{width:100%;margin:8px 0} dt{font-weight:600} dd{margin:0 0 12px;overflow-wrap:anywhere}
+                    .note{white-space:pre-wrap;overflow-wrap:anywhere}
+                </style>
+            </head>
+            <body>
+                <main>
+                    <header><strong>Matjari / Vouchers</strong><a href="/vouchers">Switch account</a></header>
+                    <t t-out="0"/>
+                </main>
+            </body>
+        </html>
+    </template>
+    <template id="voucher_home">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <h1>Voucher accounts</h1>
+            <div class="card" t-if="customer"><a href="/vouchers/inbox">My customer vouchers</a></div>
+            <div class="card" t-foreach="companies" t-as="company">
+                <a t-attf-href="/vouchers/inbox?company_id=#{company['id']}" t-out="company['name']"/>
+                <div class="meta">Merchant accounting inbox</div>
+            </div>
+            <p t-if="not customer and not companies">No authorized voucher account.</p>
+        </t>
+    </template>
+    <template id="voucher_inbox">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <h1>Voucher inbox</h1>
+            <div class="card">
+                <div>Total: <strong t-out="counts['total']"/></div>
+                <div>Awaiting your review: <strong t-out="counts['awaiting_my_review']"/></div>
+                <div>Cancellation decisions: <strong t-out="counts['awaiting_my_cancellation_decision']"/></div>
+            </div>
+            <form action="/vouchers/inbox" method="get" class="fields">
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <input name="query" placeholder="Payment reference" t-att-value="query" maxlength="120"/>
+                <select name="state">
+                    <option value="">All states</option>
+                    <option t-foreach="['pending','accepted','rejected','withdrawn','cancelled']" t-as="s" t-att-value="s" t-att-selected="s == state" t-out="s"/>
+                </select>
+                <select name="kind">
+                    <option value="">All types</option>
+                    <option t-foreach="['receipt','disbursement']" t-as="k" t-att-value="k" t-att-selected="k == kind" t-out="k"/>
+                </select>
+                <select name="direction">
+                    <option value="">Both directions</option>
+                    <option t-foreach="['incoming','outgoing']" t-as="d" t-att-value="d" t-att-selected="d == direction" t-out="d"/>
+                </select>
+                <button type="submit">Search</button>
+            </form>
+            <div class="card" t-foreach="rows" t-as="row">
+                <div class="meta"><t t-out="row['kind']"/> · <t t-out="row['state']"/> · <t t-out="row['payment_status']"/></div>
+                <p class="amount"><t t-out="row['amount']"/> <t t-out="row['currency']"/></p>
+                <p t-out="row['merchant'] if not cid else row['customer']"/>
+                <p class="meta" t-out="row['payment_date']"/>
+                <p t-if="row['awaiting_my_review'] or row['awaiting_my_cancellation_decision']"><strong>Action required</strong></p>
+                <a t-attf-href="/vouchers/view/#{row['id']}?company_id=#{cid}">Open voucher <t t-out="row['id']"/></a>
+            </div>
+            <p t-if="not rows">No matching vouchers.</p>
+            <form t-if="cursor" action="/vouchers/inbox" method="get">
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <input type="hidden" name="before_id" t-att-value="cursor"/>
+                <input type="hidden" name="state" t-att-value="state"/>
+                <input type="hidden" name="kind" t-att-value="kind"/>
+                <input type="hidden" name="direction" t-att-value="direction"/>
+                <input type="hidden" name="query" t-att-value="query"/>
+                <button>Older requests</button>
+            </form>
+        </t>
+    </template>
+    <template id="voucher_detail">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <a t-attf-href="/vouchers/inbox?company_id=#{cid}">Back to inbox</a>
+            <h1>Voucher <t t-out="row['id']"/></h1>
+            <div class="card">
+                <div class="amount"><t t-out="row['amount']"/> <t t-out="row['currency']"/></div>
+                <dl>
+                    <dt>Merchant</dt><dd t-out="row['merchant']"/>
+                    <dt>Customer</dt><dd t-out="row['customer']"/>
+                    <dt>Type / method</dt><dd><t t-out="row['kind']"/> / <t t-out="row['method']"/></dd>
+                    <dt>Date</dt><dd t-out="row['payment_date']"/>
+                    <dt>Reference</dt><dd t-out="row['reference']"/>
+                    <dt>Request / accounting / cancellation</dt>
+                    <dd><t t-out="row['state']"/> / <t t-out="row['payment_status']"/> / <t t-out="row['cancellation_state']"/></dd>
+                    <dt>Revision</dt><dd t-out="row['revision']"/>
+                    <dt>Note</dt><dd class="note" t-out="row['note']"/>
+                    <dt t-if="row['cancellation_reason']">Cancellation reason</dt><dd t-if="row['cancellation_reason']" class="note" t-out="row['cancellation_reason']"/>
+                </dl>
+                <p>Approval is not confirmation that money was transferred.</p>
+                <a t-attf-href="/vouchers/view/#{row['id']}/pdf?company_id=#{cid}">Download request PDF</a>
+            </div>
+            <div class="card" t-if="row['state'] in ('pending','accepted')">
+                <h2>Review</h2>
+                <form method="post" t-attf-action="/vouchers/view/#{row['id']}/decision">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="company_id" t-att-value="cid"/>
+                    <input type="hidden" name="revision" t-att-value="row['revision']"/>
+                    <textarea name="reason" maxlength="1000" placeholder="Reason (required for rejection or cancellation)"/>
+                    <div class="fields">
+                        <t t-if="row['state'] == 'pending'">
+                            <button t-if="side != row['proposer_side']" name="operation" value="accept">Accept</button>
+                            <button t-if="side != row['proposer_side']" name="operation" value="reject">Reject</button>
+                            <button t-if="side == row['origin']" name="operation" value="withdraw">Withdraw</button>
+                        </t>
+                        <t t-if="row['state'] == 'accepted'">
+                            <button t-if="row['cancellation_state'] in ('none','rejected','withdrawn')" name="operation" value="cancel_request">Request cancellation</button>
+                            <t t-if="row['cancellation_state'] == 'pending'">
+                                <button t-if="side != row['cancellation_side']" name="operation" value="cancel_accept">Agree to cancellation</button>
+                                <button t-if="side != row['cancellation_side']" name="operation" value="cancel_reject">Reject cancellation</button>
+                                <button t-if="side == row['cancellation_side']" name="operation" value="cancel_withdraw">Withdraw cancellation</button>
+                            </t>
+                        </t>
+                    </div>
+                </form>
+                <p class="meta">Accounting posting and counterproposals use the authorized API or native Odoo accounting workflow.</p>
+            </div>
+            <div class="card">
+                <h2>Proof images</h2>
+                <p t-foreach="proofs" t-as="proof"><t t-out="proof['mime']"/> · <t t-out="proof['size']"/> bytes · revision <t t-out="proof['revision']"/></p>
+                <p t-if="not proofs">No proof images.</p>
+            </div>
+            <div class="card">
+                <h2>Recent history</h2>
+                <p t-foreach="history" t-as="event">
+                    <strong t-out="event['action']"/> · <t t-out="event['side']"/> · <t t-out="event['date']"/>
+                    <span t-if="event['reason']" class="note" t-out="event['reason']"/>
+                </p>
+            </div>
+        </t>
+    </template>
+</odoo>
