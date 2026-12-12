@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import patch
 import base64
 import io
@@ -514,3 +515,75 @@ class TestVoucherWorkflow(TransactionCase):
         self.assertFalse(voucher.reminder_due_at)
         self.client._decide(row["id"], 1, "withdraw")
         self.assertFalse(voucher.reminder_due_at)
+
+    def test_foreign_currency_native_settlement(self):
+        company = self.company
+        currency = self.env["res.currency"].create({"name": "XQV", "symbol": "QV", "rounding": 0.01})
+        today = fields.Date.today()
+        invoice_date = today - timedelta(days=10)
+        rates = self.env["res.currency.rate"]
+        rates.create({"currency_id": currency.id, "company_id": company.root_id.id,
+                      "name": invoice_date - timedelta(days=1), "rate": 0.5})
+        rates.create({"currency_id": currency.id, "company_id": company.root_id.id,
+                      "name": today - timedelta(days=1), "rate": 0.25})
+        line = self._cash_method()
+        line.journal_id.currency_id = currency
+        line.payment_account_id.currency_id = currency
+        company.matjari_voucher_posting_enabled = True
+        row = self.client._submit(self.aid, "voucher-foreign-test-0001", **dict(self.values, currency_id=currency.id))
+        with self.assertRaises(ValidationError):
+            self.service._approve_and_record(row["id"], 1, company.id, True, method_line_id=line.id)
+        company.matjari_voucher_foreign_currency_enabled = True
+        native = self.env["account.account"].with_company(company)
+        def account(code, kind):
+            return native.create({"name": code, "code": code, "account_type": kind,
+                                  "company_ids": [Command.set([company.id])]})
+        income = account("VFXREV", "income")
+        gain = account("VFXGAIN", "income_other")
+        loss = account("VFXLOSS", "expense")
+        journals = self.env["account.journal"].with_company(company)
+        journal = journals.create({"name": "Foreign voucher sales", "code": "VFXS", "type": "sale",
+                                   "company_id": company.id, "default_account_id": income.id})
+        exchange = journals.create({"name": "Foreign voucher exchange", "code": "VFXE",
+                                    "type": "general", "company_id": company.id})
+        company.write({"currency_exchange_journal_id": exchange.id,
+                       "income_currency_exchange_account_id": gain.id,
+                       "expense_currency_exchange_account_id": loss.id})
+        invoice = self.env["account.move"].with_company(company).create({
+            "move_type": "out_invoice", "partner_id": self.customer.partner_id.id,
+            "company_id": company.id, "journal_id": journal.id, "invoice_date": invoice_date,
+            "date": invoice_date, "currency_id": currency.id,
+            "invoice_line_ids": [Command.create({"name": "Foreign service", "quantity": 1,
+                    "price_unit": 100, "account_id": income.id, "tax_ids": [Command.clear()]})],
+        })
+        invoice.action_post()
+        row = self.service._approve_and_record(row["id"], 1, company.id, True, method_line_id=line.id)
+        payment = self.env["account.payment"].browse(row["payment_id"])
+        self.assertEqual(payment.currency_id, currency)
+        self.assertEqual(payment.move_id.state, "posted")
+        self.assertNotEqual(abs(payment.move_id.line_ids.filtered(
+            lambda l: l.account_id.account_type == "asset_receivable").balance),
+            abs(invoice.line_ids.filtered(lambda l: l.account_id.account_type == "asset_receivable").balance))
+        plan = self.service._settlement_batch_preview(row["id"], company.id, [invoice.id])
+        self.assertEqual(plan["allocated"], 100)
+        self.assertEqual(plan["currency_id"], currency.id)
+        result = self.service._settle_invoice(row["id"], row["revision"], company.id, invoice.id, True, "100")
+        self.assertEqual(result["allocated"], 100)
+        self.assertEqual(invoice.amount_residual, 0)
+        self.assertEqual(self.client._settlement_history(row["id"])["available"], 0)
+        counterpart = payment.move_id.line_ids.filtered(lambda l: l.account_id.account_type == "asset_receivable")
+        partials = counterpart.matched_debit_ids | counterpart.matched_credit_ids
+        self.assertTrue(partials.exchange_move_id)
+        self.assertTrue(all(m.state == "posted" for m in partials.exchange_move_id))
+
+    def test_foreign_payment_requires_historical_rate(self):
+        company = self.company
+        currency = self.env["res.currency"].create({"name": "XQW", "symbol": "QW", "rounding": 0.01})
+        company.matjari_voucher_posting_enabled = True
+        company.matjari_voucher_foreign_currency_enabled = True
+        line = self._cash_method()
+        line.journal_id.currency_id = currency
+        row = self.client._submit(self.aid, "voucher-no-fx-rate-0001", **dict(self.values, currency_id=currency.id))
+        with self.assertRaises(ValidationError):
+            self.service._approve_and_record(row["id"], 1, company.id, True, method_line_id=line.id)
+        self.assertEqual(self.client._detail(row["id"])["state"], "pending")

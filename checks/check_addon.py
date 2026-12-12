@@ -170,6 +170,19 @@ class POSContractTests(unittest.TestCase):
         self.assertIn("super()._eligible_invoice_line(", model)
 
 
+class ForeignCurrencyContractTests(unittest.TestCase):
+    def test_native_currency_path(self):
+        posting = (ADDON / "models/posting.py").read_text()
+        settlement = (ADDON / "models/settlement.py").read_text()
+        self.assertIn("matjari_voucher_foreign_currency_enabled", posting)
+        self.assertIn("currency._get_rates(", posting)
+        self.assertIn("rate_date > voucher.payment_date", posting)
+        self.assertIn("amount_residual_currency", settlement)
+        self.assertIn("direct.exchange_move_id", settlement)
+        self.assertIn("(line | target).reconcile()", settlement)
+        self.assertNotIn('["account.partial.reconcile"].create(', settlement)
+
+
 class AmountTests(unittest.TestCase):
     def test_normalization(self):
         self.assertEqual(validate("100.00", 0.01), "100")

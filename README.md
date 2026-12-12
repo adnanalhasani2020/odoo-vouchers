@@ -37,3 +37,5 @@ Runtime readiness: see docs/runtime.md. The local test runner checks Odoo 20 dep
 Optional voucher reminders use native Odoo cron and mail, disabled by default. One generic notice after 48 hours per actionable revision, for both customer and business requests. See docs/reminders.md.
 
 Optional POS integrations matjari_vouchers_pos and matjari_vouchers_family_pos classify and settle native single-order credit invoices, reuse original account payments and family ownership, and never add POS payments. See docs/pos.md.
+
+Opt-in foreign-currency vouchers and same-currency invoice allocations now use native Odoo currency rates and exchange differences, with exact foreign-currency residual validation. Different invoice/payment currencies and companies with different base currencies remain outside this pilot.

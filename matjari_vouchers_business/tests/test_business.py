@@ -338,3 +338,21 @@ class TestBusinessVouchers(TransactionCase):
             self.assertEqual(notify.call_args.kwargs["partner_ids"], self.users[self.b.id].partner_id.ids)
         self.assertFalse(voucher.reminder_due_at)
         self.assertEqual(voucher.revision, 1)
+
+    def test_shared_foreign_currency_requires_both_companies(self):
+        currency = self.env["res.currency"].create({"name": "XQZ", "symbol": "QZ", "rounding": 0.01})
+        day = fields.Date.to_string(fields.Date.today())
+        args = (self.a.id, self.b.id, "pay", "business-fx-test-0001", currency.id, "100", day, "cash")
+        actor = self.actor(self.a)
+        with self.assertRaises(ValidationError):
+            actor._submit(*args)
+        self.a.matjari_voucher_foreign_currency_enabled = True
+        with self.assertRaises(ValidationError):
+            actor._submit(*args)
+        self.b.matjari_voucher_foreign_currency_enabled = True
+        row = actor._submit(*args)
+        self.assertEqual(row["currency_id"], currency.id)
+        self.assertEqual(row["state"], "pending")
+        self.a.matjari_voucher_foreign_currency_enabled = False
+        with self.assertRaises(ValidationError):
+            self.actor(self.b)._options(self.b.id, row["id"])
