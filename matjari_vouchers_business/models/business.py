@@ -106,6 +106,14 @@ class BusinessVoucher(models.Model):
                 if c.active and c != company and company in c.matjari_business_voucher_company_ids]
 
     @api.model
+    def _validate_shared_currency(self, payer, payee, currency):
+        if payer.currency_id != payee.currency_id:
+            raise ValidationError(_("Both companies must have the same accounting base currency in this pilot."))
+        if not currency.active or (currency != payer.currency_id and
+                not (payer.matjari_voucher_foreign_currency_enabled and payee.matjari_voucher_foreign_currency_enabled)):
+            raise ValidationError(_("Both companies must enable the shared foreign currency workflow."))
+
+    @api.model
     def _submit(self, company_id, counterparty_id, direction, request_key, currency_id,
                 amount, payment_date, method, reference="", note=""):
         company = self._actor_company(company_id)
@@ -124,9 +132,8 @@ class BusinessVoucher(models.Model):
         service = self.env["matjari.voucher.request"]
         values = service._values("receipt", currency_id, amount, payment_date, method, reference, note)
         values.pop("kind")
-        # First pilot: one shared currency, no cross-company FX conversions.
-        if values["currency_id"] != payer.currency_id.id or payer.currency_id != payee.currency_id:
-            raise ValidationError(_("Both companies must use the request currency."))
+        currency = self.env["res.currency"].sudo().browse(values["currency_id"])
+        self._validate_shared_currency(payer, payee, currency)
         if method == "bank" and not values["reference"]:
             raise ValidationError(_("Bank reference required."))
         digest = hashlib.sha256(json.dumps(dict(values, payer=payer.id, payee=payee.id),
@@ -274,11 +281,11 @@ class BusinessVoucher(models.Model):
         if lock:
             self._lock_pair(company, other)
             self._allowed_pair(company, other)
+        self._validate_shared_currency(row.payer_id, row.payee_id, row.currency_id)
         own = row._side(company)
         remote = row._side(other)
         if (own.partner_snapshot_id != self._company_partner(other)
                 or remote.partner_snapshot_id != self._company_partner(company)
-                or row.currency_id != company.currency_id or row.currency_id != other.currency_id
                 or own.payment_id):
             raise ValidationError(_("Company identity or currency changed, or already recorded."))
         if row.cancellation_state in ("pending", "agreed", "resolved"):

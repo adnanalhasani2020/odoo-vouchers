@@ -321,9 +321,9 @@
             <a t-att-href="back_url">Back without recording</a>
             <h1>Confirm invoice allocations</h1>
             <div class="card">
-                <p>Available: <t t-out="plan['available']"/></p>
-                <p>Allocated: <t t-out="plan['allocated']"/></p>
-                <p>Remaining: <t t-out="plan['remaining']"/></p>
+                <p>Available: <t t-out="plan['available']"/> <t t-out="plan['currency']"/></p>
+                <p>Allocated: <t t-out="plan['allocated']"/> <t t-out="plan['currency']"/></p>
+                <p>Remaining: <t t-out="plan['remaining']"/> <t t-out="plan['currency']"/></p>
             </div>
             <form method="post" t-att-action="confirm_url">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>

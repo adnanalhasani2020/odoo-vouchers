@@ -44,19 +44,23 @@ class BusinessVoucherPages(http.Controller):
     def new(self, company_id, **kwargs):
         cid = optional_id(company_id)
         company = self._service()._actor_company(cid)
+        currencies = company.currency_id
+        if company.matjari_voucher_foreign_currency_enabled:
+            currencies = company.env["res.currency"].search([("active", "=", True)], order="name")
         return self._page("business_new", {"cid": cid, "company": company.name,
             "currency": company.currency_id.name, "currency_id": company.currency_id.id,
+            "currencies": [{"id": curr.id, "name": curr.name} for curr in currencies],
             "counterparties": self._service()._counterparties(cid),
             "key": uuid4().hex, "today": fields.Date.to_string(fields.Date.today())})
 
     @http.route("/vouchers/business/new", type="http", auth="user", methods=["POST"], csrf=True)
     def create(self, company_id, counterparty_id, direction, request_key, amount, payment_date,
-               method, reference="", note="", **kwargs):
+               method, reference="", note="", currency_id=None, **kwargs):
         cid = optional_id(company_id)
         service = self._service()
         company = service._actor_company(cid)
         row = service._submit(cid, optional_id(counterparty_id), direction, request_key,
-            company.currency_id.id, amount, payment_date, method, reference, note)
+            optional_id(currency_id) if currency_id else company.currency_id.id, amount, payment_date, method, reference, note)
         return self._back(cid, row["id"])
 
     @http.route("/vouchers/business/view/<int:rid>", type="http", auth="user", methods=["GET"])

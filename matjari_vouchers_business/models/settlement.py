@@ -17,8 +17,8 @@ class BusinessVoucherSettlement(models.Model):
         if (row.state != "accepted" or row.cancellation_state in ("pending", "agreed", "resolved")
                 or any(s._payment_status() != "linked" for s in row.side_ids)):
             raise ValidationError(_("Both native payments must be recorded and valid."))
-        if (own.partner_snapshot_id != self._company_partner(other)
-                or row.currency_id != company.currency_id):
+        self._validate_shared_currency(row.payer_id, row.payee_id, row.currency_id)
+        if own.partner_snapshot_id != self._company_partner(other):
             raise ValidationError(_("Company identity or currency changed."))
         service = self.env["matjari.voucher.request"].with_context({})
         line = service._native_settlement_line(own, lock)

@@ -56,7 +56,10 @@
                     <option t-foreach="counterparties" t-as="party" t-att-value="party['id']" t-out="party['name']"/>
                 </select></label></p>
                 <p><label>Direction <select name="direction"><option value="pay">We paid</option><option value="receive">We received</option></select></label></p>
-                <p><label>Amount (<t t-out="currency"/>) <input name="amount" inputmode="decimal" required="required" maxlength="19"/></label></p>
+                <p><label>Currency <select name="currency_id" required="required">
+                    <option t-foreach="currencies" t-as="curr" t-att-value="curr['id']" t-att-selected="curr['id'] == currency_id" t-out="curr['name']"/>
+                </select></label></p>
+                <p><label>Amount <input name="amount" inputmode="decimal" required="required" maxlength="19"/></label></p>
                 <p><label>Date <input type="date" name="payment_date" t-att-value="today" t-att-max="today" required="required"/></label></p>
                 <p><label>Method <select name="method"><option value="cash">Cash</option><option value="bank">Bank</option><option value="other">Other</option></select></label></p>
                 <p><label>Reference <input name="reference" maxlength="120"/></label></p>
