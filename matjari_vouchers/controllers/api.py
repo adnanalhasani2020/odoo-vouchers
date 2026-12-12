@@ -81,3 +81,17 @@ class VoucherRequests(http.Controller):
     @http.route("/vouchers/v1/cancel/withdraw", type="jsonrpc", auth="user", methods=["POST"])
     def cancel_withdraw(self, voucher_id, revision, company_id=None):
         return self._service()._cancel_withdraw(voucher_id, revision, company_id)
+
+    @http.route("/vouchers/v1/reversal/link", type="jsonrpc", auth="user", methods=["POST"])
+    def reversal_link(self, voucher_id, revision, company_id, reversal_id, reason):
+        return self._service()._link_reversal(voucher_id, revision, company_id, reversal_id, reason)
+
+    @http.route("/vouchers/v1/reversal/create", type="jsonrpc", auth="user", methods=["POST"])
+    def reversal_create(self, voucher_id, revision, company_id, confirmed, reason):
+        return self._service()._create_reversal(voucher_id, revision, company_id, confirmed, reason)
+
+    @http.route("/vouchers/v1/replace", type="jsonrpc", auth="user", methods=["POST"])
+    def replace_cancelled(self, voucher_id, revision, request_key, currency_id, amount,
+                          payment_date, method, reference="", note="", company_id=None):
+        return self._service()._replace_cancelled(voucher_id, revision, request_key, currency_id,
+                                                  amount, payment_date, method, reference, note, company_id)
