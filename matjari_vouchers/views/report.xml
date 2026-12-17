@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="action_voucher_document" model="ir.actions.report">
+        <field name="name">Voucher request record</field>
+        <field name="model">matjari.voucher.request</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">matjari_vouchers.voucher_document</field>
+        <field name="attachment_use" eval="False"/>
+    </record>
+    <template id="voucher_document">
+        <t t-call="web.html_container">
+            <div class="article" data-oe-model="matjari.voucher.request" t-att-data-oe-id="row['id']">
+                <div class="page" style="padding:24px">
+                    <h2>Voucher request record</h2>
+                    <p>Reference: <strong t-out="row['id']"/> / Revision <t t-out="row['revision']"/></p>
+                    <h3><t t-out="row['amount']"/> <t t-out="row['currency']"/></h3>
+                    <table class="table table-sm">
+                        <tr><th>Merchant</th><td t-out="row['merchant']"/></tr>
+                        <tr><th>Customer</th><td t-out="row['customer']"/></tr>
+                        <tr><th>Type</th><td t-out="row['kind']"/></tr>
+                        <tr><th>Payment date</th><td t-out="row['payment_date']"/></tr>
+                        <tr><th>Method</th><td t-out="row['method']"/></tr>
+                        <tr><th>Reference</th><td t-out="row['reference']"/></tr>
+                        <tr><th>Request state</th><td t-out="row['state']"/></tr>
+                        <tr><th>Accounting status</th><td t-out="row['payment_status']"/></tr>
+                        <tr><th>Native payment ID</th><td t-out="row['payment_id'] or '-'"/></tr>
+                        <tr><th>Native payment number</th><td t-out="row.get('native_payment_number') or '-'"/></tr>
+                        <tr><th>Reversal ID</th><td t-out="row['reversal_move_id'] or '-'"/></tr>
+                    </table>
+                    <p t-if="row['note']" style="white-space:pre-wrap" t-out="row['note']"/>
+                    <p><strong>Request record only.</strong> This is not a bank confirmation or a substitute for the native accounting receipt.</p>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>

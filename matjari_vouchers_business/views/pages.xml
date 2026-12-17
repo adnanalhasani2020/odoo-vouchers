@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <template id="business_entry" inherit_id="matjari_vouchers.voucher_home">
+        <xpath expr="//h1" position="after">
+            <p t-if="companies and request.env.user.has_group('account.group_account_manager')"><a href="/vouchers/business">Business vouchers</a></p>
+        </xpath>
+    </template>
+    <template id="business_home">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <h1>Business voucher accounts</h1>
+            <div class="card" t-foreach="companies" t-as="company">
+                <a t-attf-href="/vouchers/business?company_id=#{company['id']}" t-out="company['name']"/>
+            </div>
+            <p t-if="not companies">No authorized company.</p>
+        </t>
+    </template>
+    <template id="business_inbox">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <h1 t-out="company"/>
+            <p><a t-attf-href="/vouchers/business/report?company_id=#{cid}">Business activity report</a></p>
+            <p><a href="/vouchers/business">Switch company</a> · <a t-attf-href="/vouchers/business/new?company_id=#{cid}">New business voucher</a></p>
+            <form action="/vouchers/business" method="get" class="fields">
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <select name="state">
+                    <option value="">All states</option>
+                    <option t-foreach="['pending','recipient_recorded','accepted','rejected','withdrawn','cancelled']" t-as="s" t-att-value="s" t-att-selected="s == state" t-out="s"/>
+                </select>
+                <button>Filter</button>
+            </form>
+            <div class="card" t-foreach="rows" t-as="row">
+                <div class="meta"><t t-out="row['own_kind']"/> · <t t-out="row['state']"/> · <t t-out="row['accounting_status']"/></div>
+                <p class="amount"><t t-out="row['amount']"/> <t t-out="row['currency']"/></p>
+                <p><t t-out="row['payer']"/> → <t t-out="row['payee']"/></p>
+                <p class="meta" t-out="row['payment_date']"/>
+                <a t-attf-href="/vouchers/business/view/#{row['id']}?company_id=#{cid}">Review voucher <t t-out="row['id']"/></a>
+            </div>
+            <p t-if="not rows">No matching vouchers.</p>
+            <form t-if="cursor" action="/vouchers/business" method="get">
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <input type="hidden" name="state" t-att-value="state"/>
+                <input type="hidden" name="before_id" t-att-value="cursor"/>
+                <button>Older requests</button>
+            </form>
+        </t>
+    </template>
+    <template id="business_new">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <h1>New business voucher</h1>
+            <p t-out="company"/>
+            <p t-if="not counterparties">No mutually approved counterparties.</p>
+            <form t-if="counterparties" class="card" method="post" action="/vouchers/business/new">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <input type="hidden" name="request_key" t-att-value="key"/>
+                <p><label>Counterparty <select name="counterparty_id" required="required">
+                    <option t-foreach="counterparties" t-as="party" t-att-value="party['id']" t-out="party['name']"/>
+                </select></label></p>
+                <p><label>Direction <select name="direction"><option value="pay">We paid</option><option value="receive">We received</option></select></label></p>
+                <p><label>Currency <select name="currency_id" required="required">
+                    <option t-foreach="currencies" t-as="curr" t-att-value="curr['id']" t-att-selected="curr['id'] == currency_id" t-out="curr['name']"/>
+                </select></label></p>
+                <p><label>Amount <input name="amount" inputmode="decimal" required="required" maxlength="19"/></label></p>
+                <p><label>Date <input type="date" name="payment_date" t-att-value="today" t-att-max="today" required="required"/></label></p>
+                <p><label>Method <select name="method"><option value="cash">Cash</option><option value="bank">Bank</option><option value="other">Other</option></select></label></p>
+                <p><label>Reference <input name="reference" maxlength="120"/></label></p>
+                <label>Note <textarea name="note" maxlength="1000"/></label>
+                <button>Send request</button>
+            </form>
+        </t>
+    </template>
+    <template id="action_fields">
+        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+        <input type="hidden" name="company_id" t-att-value="cid"/>
+        <input type="hidden" name="revision" t-att-value="row['revision']"/>
+    </template>
+    <template id="business_detail">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <a t-attf-href="/vouchers/business?company_id=#{cid}">Back to inbox</a>
+            <h1>Business voucher <t t-out="row['id']"/></h1>
+            <div class="card">
+                <p class="amount"><t t-out="row['amount']"/> <t t-out="row['currency']"/></p>
+                <p><t t-out="row['payer']"/> → <t t-out="row['payee']"/></p>
+                <dl>
+                    <dt>Status</dt><dd t-out="row['state']"/>
+                    <dt>Our accounting</dt><dd t-out="row['own_payment_status']"/>
+                    <dt>Other company's status</dt><dd t-out="row['other_payment_status']"/>
+                    <dt>Date / method</dt><dd><t t-out="row['payment_date']"/> · <t t-out="row['method']"/></dd>
+                    <dt>Reference</dt><dd t-out="row['reference']"/>
+                    <dt>Note</dt><dd class="note" t-out="row['note']"/>
+                    <dt>Revision</dt><dd t-out="row['revision']"/>
+                </dl>
+                <p t-if="row['own_payment_number']"><t t-out="row['own_payment_number']"/> · <a t-attf-href="/vouchers/business/view/#{row['id']}/receipt?company_id=#{cid}">Print original Odoo receipt</a></p>
+            </div>
+            <div class="card" t-if="approval is not None">
+                <h2>Approve and record our native payment</h2>
+                <p>Confirm actual payment before recording. This does not transmit money.</p>
+                <t t-set="posting" t-value="approval['posting']"/>
+                <t t-set="candidates" t-value="approval['candidates']"/>
+                <p t-if="candidates['truncated']">More candidates exist. Review native accounting first.</p>
+                <form t-foreach="candidates['rows']" t-as="candidate" method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
+                    <t t-call="matjari_vouchers_business.action_fields"/>
+                    <input type="hidden" name="payment_id" t-att-value="candidate['id']"/>
+                    <p><t t-out="candidate['name']"/> · <t t-out="candidate['state']"/></p>
+                    <p t-if="candidate['already_linked']">Already linked</p>
+                    <t t-if="candidate['matches'] and not candidate['already_linked']">
+                        <label><input type="checkbox" name="confirmed" value="yes" required="required"/> Verified</label>
+                        <button name="operation" value="approve">Approve and link</button>
+                    </t>
+                </form>
+                <p t-if="not posting['posting_enabled']">New payment posting is disabled.</p>
+                <p t-if="not posting['rows']">No eligible native payment method.</p>
+                <form t-if="posting['posting_enabled'] and posting['rows'] and not candidates['rows'] and not candidates['truncated']" method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
+                    <t t-call="matjari_vouchers_business.action_fields"/>
+                    <p><label>Journal <select name="method_line_id" required="required">
+                        <option t-foreach="posting['rows']" t-as="option" t-att-value="option['method_line_id']"><t t-out="option['journal']"/> / <t t-out="option['method']"/></option>
+                    </select></label></p>
+                    <label><input type="checkbox" name="confirmed" value="yes" required="required"/> Verified actual payment</label>
+                    <button name="operation" value="approve">Approve and record</button>
+                </form>
+            </div>
+            <div class="card" t-if="row['state'] == 'pending' and row['proposer_id'] != cid">
+                <h2>Propose corrected details</h2>
+                <form method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
+                    <t t-call="matjari_vouchers_business.action_fields"/>
+                    <p><label>Amount <input name="amount" t-att-value="amount_text" inputmode="decimal" required="required"/></label></p>
+                    <p><label>Date <input name="payment_date" type="date" t-att-value="row['payment_date']" t-att-max="today" required="required"/></label></p>
+                    <p><label>Method <select name="method">
+                        <option t-foreach="['cash','bank','other']" t-as="m" t-att-value="m" t-att-selected="m == row['method']" t-out="m"/>
+                    </select></label></p>
+                    <p><label>Reference <input name="reference" maxlength="120" t-att-value="row['reference']"/></label></p>
+                    <label>Note <textarea name="note" maxlength="1000" t-out="row['note']"/></label>
+                    <label>Reason <textarea name="reason" required="required" maxlength="1000"/></label>
+                    <button name="operation" value="counter">Send correction</button>
+                    <button name="operation" value="reject" formnovalidate="formnovalidate">Reject (reason required)</button>
+                </form>
+            </div>
+            <div class="card" t-if="row['state'] == 'pending' and row['origin_id'] == cid">
+                <form method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
+                    <t t-call="matjari_vouchers_business.action_fields"/>
+                    <button name="operation" value="withdraw">Withdraw request</button>
+                </form>
+            </div>
+            <div class="card">
+                <h2>Payment evidence</h2>
+                <p class="meta">Images are shared with the counterparty; they do not prove settlement. Check revision before approval.</p>
+                <p t-foreach="proofs" t-as="proof">
+                    <a t-attf-href="/vouchers/business/view/#{row['id']}/proof/#{proof['id']}?company_id=#{cid}">Proof <t t-out="proof['id']"/></a>
+                    · revision <t t-out="proof['revision']"/> · <t t-out="'Our company' if proof['company_id'] == cid else 'Counterparty'"/>
+                </p>
+                <form t-if="row['state'] == 'pending' and row['proposer_id'] == cid and len(proofs) &lt; 3" method="post" enctype="multipart/form-data" t-attf-action="/vouchers/business/view/#{row['id']}/proof">
+                    <t t-call="matjari_vouchers_business.action_fields"/>
+                    <input type="file" name="proof" accept="image/jpeg,image/png" required="required"/>
+                    <button>Upload image (2 MiB max)</button>
+                </form>
+            </div>
+            <div class="card" t-if="row['state'] in ('recipient_recorded','accepted','cancelled')">
+                <h2>Cancellation</h2>
+                <p><t t-out="row['cancellation_state']"/> · <t t-out="row['cancellation_reason']"/></p>
+                <form t-if="row['state'] != 'cancelled' and row['cancellation_state'] in ('none','rejected','withdrawn','pending')" method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
+                    <t t-call="matjari_vouchers_business.action_fields"/>
+                    <textarea name="reason" placeholder="Reason" maxlength="1000"/>
+                    <button t-if="row['cancellation_state'] != 'pending'" name="operation" value="cancel_request">Request cancellation</button>
+                    <t t-elif="row['cancellation_company_id'] != cid">
+                        <button name="operation" value="cancel_accept">Agree</button>
+                        <button name="operation" value="cancel_reject">Reject</button>
+                    </t>
+                    <button t-else="" name="operation" value="cancel_withdraw">Withdraw cancellation</button>
+                </form>
+                <form t-if="row['cancellation_state'] == 'agreed' and row['own_payment_id'] and row['own_resolution'] == 'none'" method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
+                    <t t-call="matjari_vouchers_business.action_fields"/>
+                    <p>Correct the original payment in native Odoo first; this form verifies the result.</p>
+                    <label>Native reversal ID (optional) <input name="reversal_id" inputmode="numeric"/></label>
+                    <textarea name="reason" required="required" maxlength="1000"/>
+                    <button name="operation" value="cancel_resolve">Verify native correction</button>
+                </form>
+            </div>
+            <div class="card">
+                <h2>Our invoice allocations</h2>
+                <p t-foreach="allocations['rows']" t-as="item"><t t-out="item['name']"/> · <t t-out="item['amount']"/> <t t-out="row['currency']"/></p>
+                <p t-if="allocations.get('available') is not None">Unallocated: <t t-out="allocations['available']"/></p>
+                <t t-if="settlement is not None">
+                    <t t-call="matjari_vouchers.voucher_batch_select">
+                        <t t-set="batch_url" t-value="'/vouchers/business/view/%s/batch/preview' % row['id']"/>
+                    </t>
+                    <form t-foreach="settlement['rows']" t-as="invoice" method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
+                        <t t-call="matjari_vouchers_business.action_fields"/>
+                        <input type="hidden" name="invoice_id" t-att-value="invoice['invoice_id']"/>
+                        <input type="hidden" name="expected_amount" t-att-value="invoice['suggested_amount_text']"/>
+                        <p><t t-out="invoice['name']"/> · <t t-out="invoice['suggested_amount']"/></p>
+                        <label><input type="checkbox" name="confirmed" value="yes" required="required"/> Confirm allocation</label>
+                        <button name="operation" value="settle">Reconcile</button>
+                    </form>
+                    <a t-if="settlement['next_before_id']" t-attf-href="/vouchers/business/view/#{row['id']}?company_id=#{cid}&amp;before_id=#{settlement['next_before_id']}">Older invoices</a>
+                </t>
+            </div>
+            <t t-call="matjari_vouchers.voucher_cross_choices">
+                <t t-set="cross_url" t-value="'/vouchers/business/view/%s/cross/confirm' % row['id']"/>
+                <t t-set="cross_back" t-value="'/vouchers/business/view/%s?company_id=%s' % (row['id'], cid)"/>
+            </t>
+            <div class="card">
+                <h2>Recent activity</h2>
+                <p t-foreach="history" t-as="event"><t t-out="event['date']"/> · <t t-out="event['action']"/> · <t t-out="event['reason']"/></p>
+            </div>
+        </t>
+    </template>
+    <template id="business_report">
+        <t t-call="matjari_vouchers.voucher_layout">
+            <a t-attf-href="/vouchers/business?company_id=#{cid}">Back to inbox</a>
+            <h1>Business voucher activity</h1>
+            <form method="get" action="/vouchers/business/report" class="fields">
+                <input type="hidden" name="company_id" t-att-value="cid"/>
+                <input type="hidden" name="counterparty_id" t-att-value="counterparty_id"/>
+                <label>From <input type="date" name="start_date" t-att-value="report['start_date']" required="required"/></label>
+                <label>To <input type="date" name="end_date" t-att-value="report['end_date']" required="required"/></label>
+                <button>Apply</button>
+            </form>
+            <p class="meta">Requested amounts grouped by date, counterparty, currency and current state. Not accounting balances or cash flow.</p>
+            <p><a t-attf-href="/vouchers/business/report/csv?company_id=#{cid}&amp;start_date=#{report['start_date']}&amp;end_date=#{report['end_date']}&amp;counterparty_id=#{counterparty_id}">Export CSV (Excel compatible)</a></p>
+            <div class="card" t-foreach="report['rows']" t-as="item">
+                <p t-out="item['counterparty']"/>
+                <strong><t t-out="item['requested_amount']"/> <t t-out="item['currency']"/></strong>
+                <p><t t-out="item['direction']"/> · <t t-out="item['state']"/> · <t t-out="item['count']"/> requests</p>
+                <a t-if="not counterparty_id" t-attf-href="/vouchers/business/report?company_id=#{cid}&amp;start_date=#{report['start_date']}&amp;end_date=#{report['end_date']}&amp;counterparty_id=#{item['counterparty_id']}">Filter this counterparty</a>
+            </div>
+            <p t-if="not report['rows']">No matching requests.</p>
+        </t>
+    </template>
+</odoo>

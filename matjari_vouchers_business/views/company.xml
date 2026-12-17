@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="company_form_business_vouchers" model="ir.ui.view">
+        <field name="name">res.company.form.matjari.business.vouchers</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="matjari_vouchers.company_form_voucher_posting"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='matjari_voucher_posting_enabled']" position="after">
+                <field name="matjari_business_voucher_company_ids" widget="many2many_tags"
+                       options="{'no_create': True, 'no_open': True}" domain="[('id', '!=', id)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
