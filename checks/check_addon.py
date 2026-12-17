@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 import tempfile
 import os
-from runtime_preflight import db_settings, methods, fields_present
+from runtime_preflight import db_settings, methods, fields_present, source_revision
 import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
 import re
@@ -124,6 +124,13 @@ class RuntimePreflightTests(unittest.TestCase):
         with patch.dict(os.environ, {"ODOO_DB": "voucher_test_01", "PGHOST": "127.0.0.1",
                                     "PGPORT": "5432", "PGUSER": "odoo"}, clear=True):
             self.assertEqual(db_settings()["dbname"], "voucher_test_01")
+
+    def test_source_revision_does_not_expose_paths_or_remote_urls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("runtime_preflight.subprocess.check_output", side_effect=["a" * 40 + "\n", " M private.py\n"]):
+                self.assertEqual(source_revision(pathlib.Path(tmp)), "a" * 40 + " (dirty)")
+            with patch("runtime_preflight.subprocess.check_output", return_value="unexpected value"):
+                self.assertEqual(source_revision(pathlib.Path(tmp)), "unverified")
 
     def test_source_contract_rejects_missing_method_and_field(self):
         with tempfile.TemporaryDirectory() as tmp:
