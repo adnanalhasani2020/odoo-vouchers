@@ -243,6 +243,22 @@ class Voucher(models.Model):
         return voucher._summary()
 
     @api.model
+    def _submission_status(self, account_id, request_key, company_id=None, original_id=None):
+        """Read an existing submission without revalidating mutable draft settings."""
+        side, account = self._relationship(account_id, company_id)
+        if not isinstance(request_key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,80}", request_key):
+            raise ValidationError(_("Invalid retry key."))
+        original_id = record_id(original_id) if original_id is not None else False
+        voucher = self._records().search([
+            ("account_id", "=", account.id), ("origin", "=", side),
+            ("request_key", "=", request_key)], limit=1)
+        if not voucher:
+            return {"found": False, "voucher": None}
+        if (voucher.replaces_id.id or False) != original_id:
+            raise ValidationError(_("Retry key belongs to another submission."))
+        return {"found": True, "voucher": voucher._summary()}
+
+    @api.model
     def _get(self, voucher_id, company_id=None, lock=False):
         side, domain = self._party_domain(company_id)
         voucher = self._records().search(
