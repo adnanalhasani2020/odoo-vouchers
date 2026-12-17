@@ -84,8 +84,19 @@ def validate_sources(mode):
                               "reconciled_statement_line_ids", "outstanding_account_id",
                               "destination_account_id", "payment_method_line_id"])
     methods(payment, {"action_post": ["self"], "action_print_receipt": ["self"], "action_cancel": ["self"]})
-    methods(odoo / "addons/account/models/account_move_line.py", {"reconcile": ["self"]})
-    fields_present(odoo / "addons/account/models/account_move.py", ["origin_payment_id", "reversed_entry_id"])
+    line = odoo / "addons/account/models/account_move_line.py"
+    methods(line, {"reconcile": ["self"],
+                   "_prepare_reconciliation_single_partial": ["self", "debit_values", "credit_values"]})
+    fields_present(line, ["amount_residual", "amount_residual_currency",
+                          "matched_debit_ids", "matched_credit_ids", "company_currency_id"])
+    move = odoo / "addons/account/models/account_move.py"
+    fields_present(move, ["origin_payment_id", "reversed_entry_id"])
+    methods(move, {"_reverse_moves": ["self", "default_values_list", "cancel"]})
+    fields_present(odoo / "addons/account/models/account_partial_reconcile.py",
+                   ["debit_move_id", "credit_move_id", "debit_amount_currency",
+                    "credit_amount_currency", "exchange_move_id", "company_currency_id"])
+    methods(odoo / "odoo/addons/base/models/res_currency.py",
+            {"_get_rates": ["self", "company", "date"]})
     account_dir = odoo / "addons/account"
     view = ET.parse(account_dir / "views/account_payment_view.xml")
     if not view.findall(".//*[@id='view_account_payment_form']"):
@@ -147,9 +158,29 @@ def verify_empty_database(settings):
         conn.rollback()
 
 
+def source_revision(path):
+    """Record commit and cleanliness locally; never print remote URLs or credentials."""
+    try:
+        revision = subprocess.check_output(
+            ["git", "-C", str(path), "rev-parse", "HEAD"],
+            stderr=subprocess.DEVNULL, text=True).strip()
+        if not re.fullmatch(r"[0-9a-f]{40,64}", revision):
+            return "unverified"
+        dirty = subprocess.check_output(
+            ["git", "-C", str(path), "status", "--porcelain", "--untracked-files=normal"],
+            stderr=subprocess.DEVNULL, text=True)
+        return revision + (" (dirty)" if dirty.strip() else " (clean)")
+    except (OSError, subprocess.CalledProcessError):
+        return "unverified"
+
+
 def run(mode, preflight_only):
     odoo, addons, modules = validate_sources(mode)
     print("Source compatibility preflight passed (not an Odoo runtime test).", flush=True)
+    for name in ("ODOO_DIR", "PHONE_DIR", "MERCHANT_DIR") + (("FAMILY_DIR",) if mode == "full" else ()):
+        print(name + ": " + source_revision(required_dir(name)), flush=True)
+    print("VOUCHERS: " + source_revision(ROOT), flush=True)
+    print("Python: " + sys.version.split()[0], flush=True)
     if preflight_only:
         return 0
     settings = db_settings()
