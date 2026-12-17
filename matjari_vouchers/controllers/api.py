@@ -12,6 +12,10 @@ class VoucherRequests(http.Controller):
         return self._service()._submit(account_id, request_key, kind, currency_id, amount,
                                        payment_date, method, reference, note, company_id)
 
+    @http.route("/vouchers/v1/submission/status", type="jsonrpc", auth="user", methods=["POST"])
+    def submission_status(self, account_id, request_key, company_id=None, original_id=None):
+        return self._service()._submission_status(account_id, request_key, company_id, original_id)
+
     @http.route("/vouchers/v1/list", type="jsonrpc", auth="user", methods=["POST"])
     def list_requests(self, company_id=None, account_id=None, state=None, before_id=None,
                       kind=None, direction=None, cancellation_state=None, query=""):
