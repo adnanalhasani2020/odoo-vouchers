@@ -65,6 +65,27 @@ class TestVoucherWorkflow(TransactionCase):
         with self.assertRaises(AccessError):
             self.service._decide(first["id"], 1, "accept", self.company.id)
 
+    def test_submission_status_is_read_only_and_scoped(self):
+        key = "voucher-test-key-0001"
+        self.assertEqual(self.client._submission_status(self.aid, key),
+                         {"found": False, "voucher": None})
+        row = self._submit()
+        before = self.client._history(row["id"])
+        result = self.client._submission_status(self.aid, key)
+        self.assertTrue(result["found"])
+        self.assertEqual(result["voucher"]["id"], row["id"])
+        self.assertEqual(self.client._history(row["id"]), before)
+        self.assertFalse(self.service._submission_status(
+            self.aid, key, self.company.id)["found"])
+        with self.assertRaises(AccessError):
+            self.service.with_user(self.stranger)._submission_status(self.aid, key)
+        with self.assertRaises(ValidationError):
+            self.client._submission_status(self.aid, key, original_id=row["id"])
+        with self.assertRaises(ValidationError):
+            self.client._submission_status(self.aid, "bad")
+        self.accounts._act(self.aid, "suspend", self.company.id, 2)
+        self.assertEqual(self.client._submission_status(self.aid, key)["voucher"]["id"], row["id"])
+
     def test_counter_and_audit(self):
         row = self._submit()
         proposal = dict(self.values, amount="200")
