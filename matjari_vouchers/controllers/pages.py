@@ -10,6 +10,24 @@ from odoo.http import request
 from odoo.addons.matjari_merchant_accounts.models.merchant import record_id
 
 
+def voucher_label(value):
+    """Localize enum codes for display only. Form values remain stable."""
+    if not (request.env.lang or "").startswith("ar"):
+        return value
+    return {
+        "pending": "قيد المراجعة", "confirmed": "بانتظار المحاسب", "accepted": "معتمد",
+        "recipient_recorded": "سجّل المستلم الدفعة", "rejected": "مرفوض", "withdrawn": "مسحوب",
+        "cancelled": "ملغى", "receipt": "قبض", "disbursement": "صرف",
+        "cash": "نقدي", "bank": "تحويل بنكي", "other": "أخرى",
+        "incoming": "وارد", "outgoing": "صادر", "linked": "مرتبط بدفعة",
+        "unlinked": "غير مرتبط بدفعة", "needs_review": "يحتاج إلى مراجعة",
+        "both_recorded": "سجّل الطرفان الدفعة", "incomplete": "غير مكتمل",
+        "none": "لا يوجد", "agreed": "تم الاتفاق", "resolved": "تمت المعالجة",
+        "reversed": "قيد معكوس", "paid": "مدفوع", "in_process": "قيد المعالجة",
+        "draft": "مسودة", "posted": "مرحّل",
+    }.get(value, value)
+
+
 def batch_form_ids():
     values = request.httprequest.form.getlist("invoice_ids")
     if not 1 <= len(values) <= 20:
@@ -38,6 +56,7 @@ class VoucherPages(http.Controller):
         return request.env["matjari.voucher.request"].with_context({})
 
     def _page(self, template, values):
+        values = dict(values, voucher_label=voucher_label)
         response = request.render("matjari_vouchers." + template, values)
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["Referrer-Policy"] = "no-referrer"

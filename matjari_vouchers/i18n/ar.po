@@ -1,0 +1,795 @@
+# Arabic translation of matjari_vouchers.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo 20.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "/ Revision"
+msgstr "/ النسخة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Accounting status"
+msgstr "الحالة المحاسبية"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Accounting workspace"
+msgstr "مساحة عمل المحاسب"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Action required"
+msgstr "يتطلب إجراءً"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Activity report"
+msgstr "تقرير النشاط"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_matjari_voucher_event__actor_id
+#: model:ir.model.fields,field_description:matjari_vouchers.field_matjari_voucher_proof__actor_id
+msgid "Actor"
+msgstr "منفّذ الإجراء"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Agree to cancellation"
+msgstr "الموافقة على الإلغاء"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "All states"
+msgstr "كل الحالات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "All types"
+msgstr "كل الأنواع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_preview
+msgid "Allocate"
+msgstr "تخصيص"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_select
+msgid "Allocate to several invoices"
+msgstr "توزيع على عدة فواتير"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_preview
+msgid "Allocated:"
+msgstr "الموزّع"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_matjari_voucher_request__amount
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Amount"
+msgstr "المبلغ"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_activity_report
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Apply"
+msgstr "تطبيق"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Apply to invoice"
+msgstr "تخصيص لفاتورة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Approve and link existing payment"
+msgstr "اعتماد وربط دفعة موجودة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Approve and record disbursement"
+msgstr "اعتماد وتسجيل الصرف"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Approve and record from the voucher review page"
+msgstr "الاعتماد والتسجيل من صفحة مراجعة السند"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Approve and record native Odoo payment"
+msgstr "اعتماد وتسجيل الدفعة في أودو"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Approve and record receipt"
+msgstr "اعتماد وتسجيل القبض"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Approved means recorded in Odoo; it is not independent bank confirmation."
+msgstr "يعني الاعتماد تسجيل الدفعة في أودو. يتطلب التحقق البنكي تأكيدًا منفصلًا."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_preview
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Available:"
+msgstr "المتاح"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Awaiting accounting:"
+msgstr "بانتظار المحاسب"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Awaiting your review:"
+msgstr "بانتظار مراجعتك"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_activity_report
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Back to inbox"
+msgstr "العودة إلى الصندوق"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Back to voucher"
+msgstr "العودة إلى السند"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_preview
+msgid "Back without recording"
+msgstr "رجوع دون تسجيل"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Bank"
+msgstr "بنكي"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Both directions"
+msgstr "الاتجاهان"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Cancellation decisions:"
+msgstr "قرارات الإلغاء"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Cancellation reason"
+msgstr "سبب الإلغاء"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Cash"
+msgstr "نقدي"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Complex reconciliation, reversal and cancellation use native accounting or the authorized API."
+msgstr "استخدم محاسبة أودو أو الواجهة البرمجية المخوّلة للمطابقات المعقدة وعكس القيود والإلغاء."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Confirm actual receipt or payment. Approval and accounting registration succeed together, or neither is saved."
+msgstr "تحقق من القبض أو الصرف الفعلي. لا يُحفظ الاعتماد إلا إذا نجح التسجيل المحاسبي معه."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_preview
+msgid "Confirm entire allocation"
+msgstr "تأكيد كامل التوزيع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_preview
+msgid "Confirm invoice allocations"
+msgstr "تأكيد توزيع المبلغ على الفواتير"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Confirm reconciliation"
+msgstr "تأكيد المطابقة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Confirm request"
+msgstr "تأكيد الطلب"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Confirm these amounts"
+msgstr "تأكيد هذه المبالغ"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Create voucher request"
+msgstr "إنشاء طلب سند"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Cross-currency allocation"
+msgstr "تخصيص بعملة مختلفة"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_matjari_voucher_request__currency_id
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Currency"
+msgstr "العملة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Current invoice allocations"
+msgstr "توزيع المبلغ على الفواتير"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Customer"
+msgstr "العميل"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Date"
+msgstr "التاريخ"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Disbursement (merchant pays)"
+msgstr "صرف (يدفع التاجر)"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Download proof"
+msgstr "تنزيل الإثبات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Download request record (not payment receipt)"
+msgstr "تنزيل سجل الطلب فقط دون إيصال الدفع"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_res_company__matjari_voucher_foreign_currency_enabled
+msgid "Enable foreign-currency vouchers"
+msgstr "تفعيل العملات الأجنبية للسندات"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_res_company__matjari_voucher_posting_enabled
+msgid "Enable voucher payment posting"
+msgstr "تفعيل ترحيل السندات"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_res_company__matjari_voucher_reminders_enabled
+msgid "Enable voucher reminders"
+msgstr "تذكيرات السندات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_activity_report
+msgid "Export CSV (Excel compatible)"
+msgstr "تصدير CSV متوافق مع Excel"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_activity_report
+msgid "From"
+msgstr "من"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "I verified the actual payment."
+msgstr "تحققت من الدفع الفعلي."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "I verified this payment."
+msgstr "تحققت من هذه الدفعة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Invoice allocation:"
+msgstr "المخصّص للفاتورة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Invoice remaining:"
+msgstr "المتبقي من الفاتورة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Journal and method"
+msgstr "دفتر اليومية وطريقة الدفع"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_matjari_voucher_request__kind
+msgid "Kind"
+msgstr "النوع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_layout
+msgid "Matjari / Vouchers"
+msgstr "متجري / السندات"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_account_payment__matjari_has_voucher_request
+msgid "Matjari Has Voucher Request"
+msgstr "مرتبط بطلب سند"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_layout
+msgid "Matjari vouchers"
+msgstr "سندات متجري"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Merchant"
+msgstr "التاجر"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_home
+msgid "Merchant accounting inbox"
+msgstr "صندوق المحاسبة للتاجر"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Merchant approval requires recording an original Odoo payment. Customer confirmation awaits accounting."
+msgstr "يتطلب اعتماد التاجر تسجيل دفعة في أودو. ينتظر تأكيد العميل مراجعة المحاسب."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Method"
+msgstr "طريقة الدفع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_choose_account
+msgid "More accounts"
+msgstr "المزيد من الحسابات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "More possible payments exist. Review in native accounting before recording."
+msgstr "توجد دفعات محتملة أخرى. راجعها في محاسبة أودو قبل التسجيل."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_home
+msgid "My customer vouchers"
+msgstr "سنداتي كعميل"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Native Odoo payment"
+msgstr "دفعة أودو الأصلية"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Native Odoo preview. One previously unmatched invoice; one currency must be the company currency."
+msgstr "معاينة من أودو لفاتورة واحدة لم تُطابق سابقًا. يجب أن تكون إحدى العملتين عملة الشركة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Native exchange difference expected."
+msgstr "يتوقع أودو فرقًا في سعر الصرف."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Native payment ID"
+msgstr "معرّف الدفعة في أودو"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Native payment number"
+msgstr "رقم الدفعة في أودو"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "New accounting registration is disabled for this company."
+msgstr "تسجيل دفعات محاسبية جديدة معطّل."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "New voucher request"
+msgstr "طلب سند جديد"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_choose_account
+msgid "No active relationships."
+msgstr "لا توجد حسابات نشطة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_home
+msgid "No authorized voucher account."
+msgstr "لا يوجد حساب مخوّل لإدارة السندات."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "No displayed invoice allocations."
+msgstr "لا توجد توزيعات فواتير لعرضها."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "No eligible cross-currency invoice on this page."
+msgstr "لا توجد فاتورة مؤهلة بعملة مختلفة في هذه الصفحة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "No eligible invoice on this page."
+msgstr "لا توجد فاتورة مؤهلة في هذه الصفحة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "No eligible payment method configured."
+msgstr "لم تُضبط طريقة دفع مؤهلة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "No matching vouchers."
+msgstr "لا توجد سندات مطابقة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "No proof images."
+msgstr "لا توجد صور إثبات."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_activity_report
+msgid "No requests in this period."
+msgstr "لا توجد طلبات خلال هذه الفترة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Note"
+msgstr "ملاحظة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Older cross-currency invoices"
+msgstr "فواتير أقدم بعملات مختلفة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Older invoices"
+msgstr "فواتير أقدم"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Older requests"
+msgstr "طلبات أقدم"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Open in accounting"
+msgstr "فتح في المحاسبة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Open voucher"
+msgstr "فتح السند"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Other"
+msgstr "أخرى"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Other accounting matches are not shown."
+msgstr "المطابقات المحاسبية الأخرى غير معروضة."
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_matjari_voucher_request__payment_id
+msgid "Payment"
+msgstr "الدفعة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Payment allocation:"
+msgstr "المخصّص من الدفعة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Payment date"
+msgstr "تاريخ الدفع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Payment reference"
+msgstr "مرجع الدفعة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Payment remaining:"
+msgstr "المتبقي من الدفعة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_select
+msgid "Preview allocation"
+msgstr "معاينة التوزيع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Print original Odoo receipt"
+msgstr "طباعة إيصال أودو الأصلي"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Proof images"
+msgstr "صور الإثبات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Propose a correction"
+msgstr "اقتراح تصحيح"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_matjari_voucher_event__reason
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+msgid "Reason"
+msgstr "السبب"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Reason (required for rejection or cancellation)"
+msgstr "السبب مطلوب للرفض أو الإلغاء"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Receipt (merchant receives)"
+msgstr "قبض (يستلم التاجر)"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Recent history"
+msgstr "آخر العمليات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_cross_choices
+msgid "Reconcile"
+msgstr "مطابقة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_preview
+msgid "Reconcile all selected invoices"
+msgstr "مطابقة كل الفواتير المحددة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Record independently verified payments only. This does not transmit money."
+msgstr "سجّل فقط الدفعات التي تحققت منها بشكل مستقل. لن تُحوّل أموال."
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_matjari_voucher_request__reference
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Reference"
+msgstr "المرجع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Reference:"
+msgstr "المرجع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Reject"
+msgstr "رفض"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Reject cancellation"
+msgstr "رفض الإلغاء"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_preview
+msgid "Remaining:"
+msgstr "المتبقي"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Request / accounting / cancellation"
+msgstr "الطلب والمحاسبة والإلغاء"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_activity_report
+msgid "Request amounts by payment date and current state, not accounting balances or cash flows."
+msgstr "يعرض التقرير مبالغ الطلبات حسب تاريخ الدفع وحالتها الحالية. لا يمثل أرصدة محاسبية أو تدفقات نقدية."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Request cancellation"
+msgstr "طلب الإلغاء"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Request record only."
+msgstr "سجل الطلب فقط."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Request state"
+msgstr "حالة الطلب"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Reversal ID"
+msgstr "معرّف القيد العكسي"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Review"
+msgstr "مراجعة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Revision"
+msgstr "النسخة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Search"
+msgstr "بحث"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_choose_account
+msgid "Select an active relationship"
+msgstr "اختر حسابًا نشطًا"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_select
+msgid "Select up to 20 invoices. Allocation follows their displayed order, with the final invoice partially paid if necessary."
+msgstr "اختر حتى 20 فاتورة. يتبع التوزيع الترتيب المعروض وقد يُسدّد جزء من الفاتورة الأخيرة عند الحاجة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+msgid "Send correction"
+msgstr "إرسال التصحيح"
+
+#. module: matjari_vouchers
+#: model:ir.model.fields,field_description:matjari_vouchers.field_matjari_voucher_request__state
+msgid "State"
+msgstr "الحالة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Submit request"
+msgstr "إرسال الطلب"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_layout
+msgid "Switch account"
+msgstr "تبديل الحساب"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_counter
+msgid "The other party must review the revised request."
+msgstr "يجب أن يراجع الطرف الآخر الطلب المعدّل."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "This is not a bank confirmation or a substitute for the native accounting receipt."
+msgstr "هذا السجل لا يؤكد التحويل البنكي ولا يحل محل الإيصال المحاسبي الأصلي."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "This submits a request, not a payment."
+msgstr "سيُرسل الطلب دون تنفيذ دفعة."
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_activity_report
+msgid "To"
+msgstr "إلى"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Total:"
+msgstr "الإجمالي"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_new
+msgid "Type"
+msgstr "النوع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Type / method"
+msgstr "النوع وطريقة الدفع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Unallocated:"
+msgstr "غير الموزّع"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Upload proof"
+msgstr "رفع إثبات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "Voucher"
+msgstr "السند"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_home
+msgid "Voucher accounts"
+msgstr "حسابات السندات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_activity_report
+msgid "Voucher activity report"
+msgstr "تقرير حركة السندات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_inbox
+msgid "Voucher inbox"
+msgstr "صندوق السندات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.view_account_payment_form_matjari_voucher
+msgid "Voucher request"
+msgstr "طلب سند"
+
+#. module: matjari_vouchers
+#: model:ir.actions.report,name:matjari_vouchers.action_voucher_document
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_document
+msgid "Voucher request record"
+msgstr "سجل طلب السند"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Withdraw"
+msgstr "سحب"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "Withdraw cancellation"
+msgstr "سحب طلب الإلغاء"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "bytes · revision"
+msgstr "بايت · النسخة"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_preview
+msgid "of"
+msgstr "من"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_activity_report
+msgid "requests"
+msgstr "طلبات"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_finance
+msgid "· allocate"
+msgstr "· تخصيص"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_detail
+msgid "· already linked"
+msgstr "· مرتبطة مسبقًا"
+
+#. module: matjari_vouchers
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers.voucher_batch_select
+msgid "· remaining"
+msgstr "· المتبقي"

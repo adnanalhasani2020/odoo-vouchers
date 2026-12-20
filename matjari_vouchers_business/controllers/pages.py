@@ -6,7 +6,7 @@ from uuid import uuid4
 from odoo import fields, http
 from odoo.exceptions import AccessError, ValidationError
 from odoo.http import request
-from odoo.addons.matjari_vouchers.controllers.pages import optional_id, batch_form_ids, batch_form_allocations
+from odoo.addons.matjari_vouchers.controllers.pages import optional_id, batch_form_ids, batch_form_allocations, voucher_label
 
 
 class BusinessVoucherPages(http.Controller):
@@ -14,6 +14,7 @@ class BusinessVoucherPages(http.Controller):
         return request.env["matjari.business.voucher"].with_context({})
 
     def _page(self, name, values):
+        values = dict(values, voucher_label=voucher_label)
         response = request.render("matjari_vouchers_business." + name, values)
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["Referrer-Policy"] = "no-referrer"

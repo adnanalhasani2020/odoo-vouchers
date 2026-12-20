@@ -1,0 +1,439 @@
+# Arabic translation of matjari_vouchers_business.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo 20.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#. module: matjari_vouchers_business
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher_event__actor_id
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher_proof__actor_id
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher_side__actor_id
+msgid "Actor"
+msgstr "منفّذ الإجراء"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Agree"
+msgstr "موافقة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_inbox
+msgid "All states"
+msgstr "كل الحالات"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Already linked"
+msgstr "مرتبطة مسبقًا"
+
+#. module: matjari_vouchers_business
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher__amount
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Amount"
+msgstr "المبلغ"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "Apply"
+msgstr "تطبيق"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Approve and link"
+msgstr "اعتماد وربط"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Approve and record"
+msgstr "اعتماد وتسجيل"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Approve and record our native payment"
+msgstr "اعتماد وتسجيل دفعتنا في أودو"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "Back to inbox"
+msgstr "العودة إلى الصندوق"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Bank"
+msgstr "بنكي"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_inbox
+msgid "Business activity report"
+msgstr "تقرير نشاط المنشآت"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Business voucher"
+msgstr "سند منشأة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_home
+msgid "Business voucher accounts"
+msgstr "حسابات سندات المنشآت"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "Business voucher activity"
+msgstr "حركة سندات المنشآت"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_entry
+msgid "Business vouchers"
+msgstr "سندات المنشآت"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Cancellation"
+msgstr "الإلغاء"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Cash"
+msgstr "نقدي"
+
+#. module: matjari_vouchers_business
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher_event__company_id
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher_proof__company_id
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher_side__company_id
+msgid "Company"
+msgstr "الشركة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Confirm actual payment before recording. This does not transmit money."
+msgstr "تحقق من الدفع الفعلي قبل التسجيل. لن تُحوّل أموال."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Confirm allocation"
+msgstr "تأكيد التوزيع"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Correct the original payment in native Odoo first; this form verifies the result."
+msgstr "صحّح الدفعة الأصلية في أودو أولًا، ثم تحقّق من النتيجة بهذا النموذج."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Counterparty"
+msgstr "الطرف الآخر"
+
+#. module: matjari_vouchers_business
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher__currency_id
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Currency"
+msgstr "العملة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Date"
+msgstr "التاريخ"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Date / method"
+msgstr "التاريخ وطريقة الدفع"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Direction"
+msgstr "الاتجاه"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "Export CSV (Excel compatible)"
+msgstr "تصدير CSV متوافق مع Excel"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_inbox
+msgid "Filter"
+msgstr "تصفية"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "Filter this counterparty"
+msgstr "تصفية حسب هذا الطرف"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "From"
+msgstr "من"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Images are shared with the counterparty; they do not prove settlement. Check revision before approval."
+msgstr "يرى الطرف الآخر الصور. لا تكفي الصور لإثبات التسوية. راجع النسخة قبل الاعتماد."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Journal"
+msgstr "دفتر اليومية"
+
+#. module: matjari_vouchers_business
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher_side__kind
+msgid "Kind"
+msgstr "النوع"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Method"
+msgstr "طريقة الدفع"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "More candidates exist. Review native accounting first."
+msgstr "توجد دفعات محتملة أخرى. راجع محاسبة أودو أولًا."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Native reversal ID (optional)"
+msgstr "معرّف القيد العكسي في أودو (اختياري)"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_inbox
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "New business voucher"
+msgstr "سند منشأة جديد"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "New payment posting is disabled."
+msgstr "ترحيل دفعات جديدة معطّل."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_home
+msgid "No authorized company."
+msgstr "لا توجد شركة مخوّلة."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "No eligible native payment method."
+msgstr "لا توجد طريقة دفع مؤهلة في أودو."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "No matching requests."
+msgstr "لا توجد طلبات مطابقة."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_inbox
+msgid "No matching vouchers."
+msgstr "لا توجد سندات مطابقة."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "No mutually approved counterparties."
+msgstr "لا توجد أطراف معتمدة من الجانبين."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Note"
+msgstr "ملاحظة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Older invoices"
+msgstr "فواتير أقدم"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_inbox
+msgid "Older requests"
+msgstr "طلبات أقدم"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Other"
+msgstr "أخرى"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Other company's status"
+msgstr "حالة الشركة الأخرى"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Our accounting"
+msgstr "محاسبتنا"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Our invoice allocations"
+msgstr "توزيعات فواتيرنا"
+
+#. module: matjari_vouchers_business
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher_side__payment_id
+msgid "Payment"
+msgstr "الدفعة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Payment evidence"
+msgstr "إثبات الدفع"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Print original Odoo receipt"
+msgstr "طباعة إيصال أودو الأصلي"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Proof"
+msgstr "الإثبات"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Propose corrected details"
+msgstr "اقتراح بيانات مصححة"
+
+#. module: matjari_vouchers_business
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher_event__reason
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Reason"
+msgstr "السبب"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Recent activity"
+msgstr "آخر العمليات"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Reconcile"
+msgstr "مطابقة"
+
+#. module: matjari_vouchers_business
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher__reference
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Reference"
+msgstr "المرجع"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Reject"
+msgstr "رفض"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Reject (reason required)"
+msgstr "رفض مع ذكر السبب"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Request cancellation"
+msgstr "طلب الإلغاء"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "Requested amounts grouped by date, counterparty, currency and current state. Not accounting balances or cash flow."
+msgstr "المبالغ المطلوبة حسب التاريخ والطرف والعملة والحالة الحالية. لا يمثل التقرير أرصدة محاسبية أو تدفقًا نقديًا."
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_inbox
+msgid "Review voucher"
+msgstr "مراجعة السند"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Revision"
+msgstr "النسخة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Send correction"
+msgstr "إرسال التصحيح"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "Send request"
+msgstr "إرسال الطلب"
+
+#. module: matjari_vouchers_business
+#: model:ir.model.fields,field_description:matjari_vouchers_business.field_matjari_business_voucher__state
+msgid "State"
+msgstr "الحالة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Status"
+msgstr "الحالة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_inbox
+msgid "Switch company"
+msgstr "تبديل الشركة"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "To"
+msgstr "إلى"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Unallocated:"
+msgstr "غير الموزّع"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Upload image (2 MiB max)"
+msgstr "رفع صورة بحجم أقصاه 2 ميبيبايت"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Verified"
+msgstr "تم التحقق"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Verified actual payment"
+msgstr "تحققت من الدفع الفعلي"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Verify native correction"
+msgstr "التحقق من التصحيح في أودو"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "We paid"
+msgstr "دفعنا"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_new
+msgid "We received"
+msgstr "استلمنا"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Withdraw cancellation"
+msgstr "سحب طلب الإلغاء"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "Withdraw request"
+msgstr "سحب الطلب"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_report
+msgid "requests"
+msgstr "طلبات"
+
+#. module: matjari_vouchers_business
+#: model_terms:ir.ui.view,arch_db:matjari_vouchers_business.business_detail
+msgid "· revision"
+msgstr "· النسخة"

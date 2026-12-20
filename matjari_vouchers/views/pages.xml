@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
     <template id="voucher_layout">
-        <html>
+        <html t-att-lang="(request.env.lang or 'en').replace('_','-')" t-att-dir="'rtl' if (request.env.lang or '').startswith('ar') else 'ltr'">
             <head>
                 <meta charset="utf-8"/>
                 <meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -17,6 +17,20 @@
                     button{background:#155e75;color:white;cursor:pointer}
                     textarea{width:100%;margin:8px 0} dt{font-weight:600} dd{margin:0 0 12px;overflow-wrap:anywhere}
                     .note{white-space:pre-wrap;overflow-wrap:anywhere}
+                    body{line-height:1.65;overflow-wrap:anywhere;background:#f5f8f7;color:#153b3b}
+                    header{gap:12px;flex-wrap:wrap;background:#103e42;color:white;padding:14px 18px;border-radius:16px}
+                    header a{color:white} .card{border-radius:16px;border-color:#dce7e3}
+                    .amount{color:#00695c;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+                    [dir=rtl] .amount{text-align:right}
+                    .meta{color:#475569} button{background:#00695c;min-height:44px}
+                    a,button{touch-action:manipulation} :focus-visible{outline:3px solid #dc8512;outline-offset:3px}
+                    .fields>*{min-width:0} input[type=number],input[type=date]{direction:ltr}
+                    @media(max-width:520px){
+                        main{padding:12px}h1{font-size:1.4rem}.card{padding:13px}
+                        .fields>input:not([type=hidden]),.fields>select,.fields>button{flex:1 1 100%}
+                        button,select,textarea,input:not([type=hidden]):not([type=checkbox]):not([type=radio]){width:100%;min-height:44px}
+                        button{margin-block:4px}a{display:inline-block;padding-block:6px}
+                    }
                 </style>
             </head>
             <body>
@@ -54,20 +68,20 @@
                 <input name="query" placeholder="Payment reference" t-att-value="query" maxlength="120"/>
                 <select name="state">
                     <option value="">All states</option>
-                    <option t-foreach="['pending','confirmed','accepted','rejected','withdrawn','cancelled']" t-as="s" t-att-value="s" t-att-selected="s == state" t-out="s"/>
+                    <option t-foreach="['pending','confirmed','accepted','rejected','withdrawn','cancelled']" t-as="s" t-att-value="s" t-att-selected="s == state" t-out="voucher_label(s)"/>
                 </select>
                 <select name="kind">
                     <option value="">All types</option>
-                    <option t-foreach="['receipt','disbursement']" t-as="k" t-att-value="k" t-att-selected="k == kind" t-out="k"/>
+                    <option t-foreach="['receipt','disbursement']" t-as="k" t-att-value="k" t-att-selected="k == kind" t-out="voucher_label(k)"/>
                 </select>
                 <select name="direction">
                     <option value="">Both directions</option>
-                    <option t-foreach="['incoming','outgoing']" t-as="d" t-att-value="d" t-att-selected="d == direction" t-out="d"/>
+                    <option t-foreach="['incoming','outgoing']" t-as="d" t-att-value="d" t-att-selected="d == direction" t-out="voucher_label(d)"/>
                 </select>
                 <button type="submit">Search</button>
             </form>
             <div class="card" t-foreach="rows" t-as="row">
-                <div class="meta"><t t-out="row['kind']"/> · <t t-out="row['state']"/> · <t t-out="row['payment_status']"/></div>
+                <div class="meta"><t t-out="voucher_label(row['kind'])"/> · <t t-out="voucher_label(row['state'])"/> · <t t-out="voucher_label(row['payment_status'])"/></div>
                 <p class="amount"><t t-out="row['amount']"/> <t t-out="row['currency']"/></p>
                 <p t-out="row['merchant'] if not cid else row['customer']"/>
                 <p class="meta" t-out="row['payment_date']"/>
@@ -96,11 +110,11 @@
                 <dl>
                     <dt>Merchant</dt><dd t-out="row['merchant']"/>
                     <dt>Customer</dt><dd t-out="row['customer']"/>
-                    <dt>Type / method</dt><dd><t t-out="row['kind']"/> / <t t-out="row['method']"/></dd>
+                    <dt>Type / method</dt><dd><t t-out="voucher_label(row['kind'])"/> / <t t-out="voucher_label(row['method'])"/></dd>
                     <dt>Date</dt><dd t-out="row['payment_date']"/>
                     <dt>Reference</dt><dd t-out="row['reference']"/>
                     <dt>Request / accounting / cancellation</dt>
-                    <dd><t t-out="row['state']"/> / <t t-out="row['payment_status']"/> / <t t-out="row['cancellation_state']"/></dd>
+                    <dd><t t-out="voucher_label(row['state'])"/> / <t t-out="voucher_label(row['payment_status'])"/> / <t t-out="voucher_label(row['cancellation_state'])"/></dd>
                     <dt t-if="row['native_payment_number']">Native Odoo payment</dt>
                     <dd t-if="row['native_payment_number']">
                         <t t-out="row['native_payment_number']"/>
@@ -125,7 +139,7 @@
                     <input type="hidden" name="company_id" t-att-value="cid"/>
                     <input type="hidden" name="revision" t-att-value="row['revision']"/>
                     <input type="hidden" name="payment_id" t-att-value="candidate['id']"/>
-                    <p><t t-out="candidate['name']"/> · <t t-out="candidate['state']"/>
+                    <p><t t-out="candidate['name']"/> · <t t-out="voucher_label(candidate['state'])"/>
                         <span t-if="candidate['already_linked']"> · already linked</span></p>
                     <t t-if="candidate['matches'] and not candidate['already_linked']">
                         <label><input type="checkbox" name="confirmed" value="yes" required="required"/> I verified this payment.</label>
@@ -242,7 +256,7 @@
                     <p><label>Amount <input name="amount" inputmode="decimal" required="required" maxlength="19" t-att-value="amount_text"/></label></p>
                     <p><label>Currency <select name="currency_id"><option t-foreach="currencies" t-as="c" t-att-value="c['id']" t-att-selected="c['id'] == row['currency_id']" t-out="c['code']"/></select></label></p>
                     <p><label>Date <input name="payment_date" type="date" required="required" t-att-value="row['payment_date']"/></label></p>
-                    <p><label>Method <select name="method"><option t-foreach="['cash','bank','other']" t-as="m" t-att-value="m" t-att-selected="m == row['method']" t-out="m"/></select></label></p>
+                    <p><label>Method <select name="method"><option t-foreach="['cash','bank','other']" t-as="m" t-att-value="m" t-att-selected="m == row['method']" t-out="voucher_label(m)"/></select></label></p>
                     <p><label>Reference <input name="reference" maxlength="120" t-att-value="row['reference']"/></label></p>
                     <label>Note <textarea name="note" maxlength="1000" t-out="row['note']"/></label>
                     <label>Reason <textarea name="reason" required="required" maxlength="1000"/></label>
@@ -266,7 +280,7 @@
             <p><a t-attf-href="/vouchers/report/csv?company_id=#{cid}&amp;start_date=#{report['start_date']}&amp;end_date=#{report['end_date']}">Export CSV (Excel compatible)</a></p>
             <div class="card" t-foreach="report['rows']" t-as="item">
                 <strong><t t-out="item['requested_amount']"/> <t t-out="item['currency']"/></strong>
-                <p><t t-out="item['kind']"/> · <t t-out="item['state']"/> · <t t-out="item['count']"/> requests</p>
+                <p><t t-out="voucher_label(item['kind'])"/> · <t t-out="voucher_label(item['state'])"/> · <t t-out="item['count']"/> requests</p>
             </div>
             <p t-if="not report['rows']">No requests in this period.</p>
         </t>
@@ -278,7 +292,7 @@
             <p t-if="row['state'] in ('pending','confirmed')"><a t-attf-href="/vouchers/view/#{row['id']}?company_id=#{cid}">Approve and record from the voucher review page</a></p>
             <div class="card">
                 <strong>Voucher <t t-out="row['id']"/> · <t t-out="row['amount']"/> <t t-out="row['currency']"/></strong>
-                <p><t t-out="row['state']"/> / <t t-out="row['payment_status']"/></p>
+                <p><t t-out="voucher_label(row['state'])"/> / <t t-out="voucher_label(row['payment_status'])"/></p>
                 <p class="meta">Record independently verified payments only. This does not transmit money.</p>
             </div>
             <div class="card" t-if="settlement is not None">

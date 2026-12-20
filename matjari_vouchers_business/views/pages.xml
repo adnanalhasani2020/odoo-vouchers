@@ -23,12 +23,12 @@
                 <input type="hidden" name="company_id" t-att-value="cid"/>
                 <select name="state">
                     <option value="">All states</option>
-                    <option t-foreach="['pending','recipient_recorded','accepted','rejected','withdrawn','cancelled']" t-as="s" t-att-value="s" t-att-selected="s == state" t-out="s"/>
+                    <option t-foreach="['pending','recipient_recorded','accepted','rejected','withdrawn','cancelled']" t-as="s" t-att-value="s" t-att-selected="s == state" t-out="voucher_label(s)"/>
                 </select>
                 <button>Filter</button>
             </form>
             <div class="card" t-foreach="rows" t-as="row">
-                <div class="meta"><t t-out="row['own_kind']"/> · <t t-out="row['state']"/> · <t t-out="row['accounting_status']"/></div>
+                <div class="meta"><t t-out="voucher_label(row['own_kind'])"/> · <t t-out="voucher_label(row['state'])"/> · <t t-out="voucher_label(row['accounting_status'])"/></div>
                 <p class="amount"><t t-out="row['amount']"/> <t t-out="row['currency']"/></p>
                 <p><t t-out="row['payer']"/> → <t t-out="row['payee']"/></p>
                 <p class="meta" t-out="row['payment_date']"/>
@@ -81,10 +81,10 @@
                 <p class="amount"><t t-out="row['amount']"/> <t t-out="row['currency']"/></p>
                 <p><t t-out="row['payer']"/> → <t t-out="row['payee']"/></p>
                 <dl>
-                    <dt>Status</dt><dd t-out="row['state']"/>
-                    <dt>Our accounting</dt><dd t-out="row['own_payment_status']"/>
-                    <dt>Other company's status</dt><dd t-out="row['other_payment_status']"/>
-                    <dt>Date / method</dt><dd><t t-out="row['payment_date']"/> · <t t-out="row['method']"/></dd>
+                    <dt>Status</dt><dd t-out="voucher_label(row['state'])"/>
+                    <dt>Our accounting</dt><dd t-out="voucher_label(row['own_payment_status'])"/>
+                    <dt>Other company's status</dt><dd t-out="voucher_label(row['other_payment_status'])"/>
+                    <dt>Date / method</dt><dd><t t-out="row['payment_date']"/> · <t t-out="voucher_label(row['method'])"/></dd>
                     <dt>Reference</dt><dd t-out="row['reference']"/>
                     <dt>Note</dt><dd class="note" t-out="row['note']"/>
                     <dt>Revision</dt><dd t-out="row['revision']"/>
@@ -100,7 +100,7 @@
                 <form t-foreach="candidates['rows']" t-as="candidate" method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
                     <t t-call="matjari_vouchers_business.action_fields"/>
                     <input type="hidden" name="payment_id" t-att-value="candidate['id']"/>
-                    <p><t t-out="candidate['name']"/> · <t t-out="candidate['state']"/></p>
+                    <p><t t-out="candidate['name']"/> · <t t-out="voucher_label(candidate['state'])"/></p>
                     <p t-if="candidate['already_linked']">Already linked</p>
                     <t t-if="candidate['matches'] and not candidate['already_linked']">
                         <label><input type="checkbox" name="confirmed" value="yes" required="required"/> Verified</label>
@@ -125,7 +125,7 @@
                     <p><label>Amount <input name="amount" t-att-value="amount_text" inputmode="decimal" required="required"/></label></p>
                     <p><label>Date <input name="payment_date" type="date" t-att-value="row['payment_date']" t-att-max="today" required="required"/></label></p>
                     <p><label>Method <select name="method">
-                        <option t-foreach="['cash','bank','other']" t-as="m" t-att-value="m" t-att-selected="m == row['method']" t-out="m"/>
+                        <option t-foreach="['cash','bank','other']" t-as="m" t-att-value="m" t-att-selected="m == row['method']" t-out="voucher_label(m)"/>
                     </select></label></p>
                     <p><label>Reference <input name="reference" maxlength="120" t-att-value="row['reference']"/></label></p>
                     <label>Note <textarea name="note" maxlength="1000" t-out="row['note']"/></label>
@@ -155,7 +155,7 @@
             </div>
             <div class="card" t-if="row['state'] in ('recipient_recorded','accepted','cancelled')">
                 <h2>Cancellation</h2>
-                <p><t t-out="row['cancellation_state']"/> · <t t-out="row['cancellation_reason']"/></p>
+                <p><t t-out="voucher_label(row['cancellation_state'])"/> · <t t-out="row['cancellation_reason']"/></p>
                 <form t-if="row['state'] != 'cancelled' and row['cancellation_state'] in ('none','rejected','withdrawn','pending')" method="post" t-attf-action="/vouchers/business/view/#{row['id']}/action">
                     <t t-call="matjari_vouchers_business.action_fields"/>
                     <textarea name="reason" placeholder="Reason" maxlength="1000"/>
@@ -219,7 +219,7 @@
             <div class="card" t-foreach="report['rows']" t-as="item">
                 <p t-out="item['counterparty']"/>
                 <strong><t t-out="item['requested_amount']"/> <t t-out="item['currency']"/></strong>
-                <p><t t-out="item['direction']"/> · <t t-out="item['state']"/> · <t t-out="item['count']"/> requests</p>
+                <p><t t-out="voucher_label(item['direction'])"/> · <t t-out="voucher_label(item['state'])"/> · <t t-out="item['count']"/> requests</p>
                 <a t-if="not counterparty_id" t-attf-href="/vouchers/business/report?company_id=#{cid}&amp;start_date=#{report['start_date']}&amp;end_date=#{report['end_date']}&amp;counterparty_id=#{item['counterparty_id']}">Filter this counterparty</a>
             </div>
             <p t-if="not report['rows']">No matching requests.</p>
